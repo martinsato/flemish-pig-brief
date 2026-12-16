@@ -27,3 +27,7 @@ print(df.tail(3).to_string())
 df.plot(x="week_start", y="signal", legend=False,
         title="Kg of grain bought by 1 kg of pig meat (Belgium)")
 plt.savefig("signal.png", dpi=150)
+
+cols = ["week_start", "pig_eur_100kg", "grain_eur_t", "signal"]
+print(df.nsmallest(3, "signal")[cols].to_string())
+print(df.nlargest(3, "signal")[cols].to_string())
