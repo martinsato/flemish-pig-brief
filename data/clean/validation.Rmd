@@ -1,0 +1,238 @@
+---
+title: "Independent check of the pig price forecast"
+output:
+  github_document:
+    html_preview: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 8, fig.height = 4.5, dpi = 150)
+library(forecast)
+library(ggplot2)
+library(knitr)
+```
+
+The weekly brief is built in Python. This report uses R to check the forecast independently. It asks three questions:
+
+1. Does the regression model give the same errors when it is rebuilt in R?
+2. Do two standard time series models, ARIMA and ETS, do better?
+3. Is the improvement over a simple "last value" forecast larger than noise?
+
+## 1. Data
+
+```{r data}
+pigs <- read.csv("pig_prices.csv")
+pigs$week_start <- as.Date(pigs$week_start)
+pigs <- pigs[pigs$pigClass == "E" & pigs$week_start >= as.Date("2015-11-16"), ]
+pigs <- pigs[order(pigs$week_start), ]
+
+# stop if a week is missing or repeated
+stopifnot(all(diff(pigs$week_start) == 7), !anyNA(pigs$price_eur))
+
+y <- pigs$price_eur
+n <- length(y)
+test_weeks <- 156            # last 3 years
+horizons <- c(1, 4, 8, 12)
+targets <- (n - test_weeks + 1):n
+```
+
+The series has `r n` weekly prices for class E pigs, from `r format(min(pigs$week_start))` to `r format(max(pigs$week_start))`. The last `r test_weeks` weeks are used for testing.
+
+## 2. The price-cost signal
+
+The signal shows how many kilos of grain one kilo of pig meat can buy. Gaps are weeks without a grain price.
+
+```{r signal-chart}
+signal <- read.csv("signal.csv")
+signal$week_start <- as.Date(signal$week_start)
+
+low  <- signal[which.min(signal$signal), ]
+high <- signal[which.max(signal$signal), ]
+marks <- rbind(low, high)
+marks$label <- paste0(format(marks$week_start, "%Y-%m"), ": ",
+                      sprintf("%.1f", marks$signal), " kg")
+mid <- median(signal$signal, na.rm = TRUE)
+
+ggplot(signal, aes(week_start, signal)) +
+  geom_hline(yintercept = mid, linetype = "dashed", colour = "grey50") +
+  geom_line(colour = "#1F5A7A", linewidth = 0.7, na.rm = TRUE) +
+  geom_point(data = marks, colour = "#C0392B", size = 2.5) +
+  geom_text(data = marks, aes(label = label), colour = "#C0392B",
+            vjust = c(2, -1)) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.12))) +
+  labs(title = "Kilos of grain bought by one kilo of pig meat, Belgium",
+       subtitle = sprintf("Dashed line: median (%.1f kg)", mid),
+       x = NULL, y = "kg of grain",
+       caption = "Source: European Commission, Agri-food Data Portal") +
+  theme_minimal(base_size = 12)
+```
+
+## 3. Forecasts
+
+Every forecast uses only prices that were known at that moment.
+
+**Last value** assumes that the price stays the same.
+
+**Regression** is the Python model, rebuilt here with `lm()`.
+
+```{r regression}
+week <- as.POSIXlt(pigs$week_start)$yday + 1
+angle <- 2 * pi * week / 365.25
+year_avg <- as.numeric(stats::filter(y, rep(1 / 52, 52), sides = 1))
+
+X <- data.frame(
+  change_1w   = c(NA, diff(y, 1)),
+  change_4w   = c(rep(NA, 4), diff(y, 4)),
+  vs_year_avg = y - year_avg,
+  season_sin  = sin(angle),
+  season_cos  = cos(angle)
+)
+
+regression_forecast <- function(now, h) {
+  past <- 53:(now - h)                      # outcomes already known "now"
+  train <- cbind(X[past, ], change = y[past + h] - y[past])
+  fit <- lm(change ~ ., data = train)
+  y[now] + unname(predict(fit, X[now, ]))
+}
+```
+
+**ARIMA and ETS** are chosen automatically, using only prices from before the test period. The type of model then stays fixed, while its parameters are estimated again every week. Neither model has a yearly season here, because both handle a 52-week season poorly.
+
+```{r arima-ets}
+before_test <- y[1:(n - test_weeks - max(horizons) + 1)]
+
+arima_start <- auto.arima(before_test, seasonal = FALSE)
+arima_order <- arimaorder(arima_start)[1:3]
+arima_drift <- "drift" %in% names(coef(arima_start))
+arima_mean  <- "intercept" %in% names(coef(arima_start))
+
+ets_start <- ets(before_test)
+ets_type  <- paste(ets_start$components[1:3], collapse = "")
+ets_damped <- as.logical(ets_start$components[4])
+
+arima_fc <- ets_fc <- matrix(NA, nrow = n, ncol = max(horizons))
+for (now in (n - test_weeks - max(horizons) + 1):(n - 1)) {
+  known <- y[1:now]
+  a <- Arima(known, order = arima_order, include.drift = arima_drift,
+             include.mean = arima_mean, method = "ML")
+  e <- ets(known, model = ets_type, damped = ets_damped)
+  arima_fc[now, ] <- forecast(a, h = max(horizons))$mean
+  ets_fc[now, ]   <- forecast(e, h = max(horizons))$mean
+}
+```
+
+Chosen models: ARIMA(`r paste(arima_order, collapse = ",")`)`r if (arima_drift) " with drift" else ""` and ETS(`r paste(ets_start$components[1:3], collapse = ",")`)`r if (ets_damped) " with a damped trend" else ""`.
+
+## 4. Results
+
+```{r errors}
+errors <- lapply(horizons, function(h) {
+  now <- targets - h
+  data.frame(
+    last_value = y[targets] - y[now],
+    regression = y[targets] - sapply(now, regression_forecast, h = h),
+    arima      = y[targets] - arima_fc[cbind(now, h)],
+    ets        = y[targets] - ets_fc[cbind(now, h)]
+  )
+})
+mae <- t(sapply(errors, function(e) colMeans(abs(e))))
+```
+
+Average error in EUR per 100 kg (lower is better):
+
+```{r mae-table, echo=FALSE}
+kable(cbind(horizons, round(mae, 2)),
+      col.names = c("Weeks ahead", "Last value", "Regression", "ARIMA", "ETS"))
+```
+
+```{r python-check, echo=FALSE, results='asis'}
+# the Python results in the README use data up to this week
+if (max(pigs$week_start) == as.Date("2026-12-07")) {
+  python <- c(2.22, 6.84, 10.46, 12.03)
+  gap <- max(abs(round(mae[, "regression"], 2) - python))
+  if (gap <= 0.011) {
+    cat("**Check passed:** the R regression gives the same average errors as the Python model.\n")
+  } else {
+    cat(sprintf("**Check failed:** the R and Python regressions differ by up to EUR %.2f. Find out why before using the results.\n", gap))
+  }
+} else {
+  cat("The data is newer than the README results, so the R and Python errors are not compared here.\n")
+}
+```
+
+```{r mae-chart, echo=FALSE}
+plot_data <- data.frame(
+  h = rep(horizons, ncol(mae)),
+  model = factor(rep(c("Last value", "Regression", "ARIMA", "ETS"),
+                     each = length(horizons)),
+                 levels = c("Last value", "Regression", "ARIMA", "ETS")),
+  mae = as.vector(mae)
+)
+ggplot(plot_data, aes(h, mae, colour = model, linetype = model, shape = model)) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2.5) +
+  scale_x_continuous(breaks = horizons) +
+  scale_y_continuous(limits = c(0, NA)) +
+  scale_colour_manual(values = c("grey40", "#1F5A7A", "#D98200", "#7B4FA3")) +
+  labs(title = "Forecast error by distance", x = "Weeks ahead",
+       y = "Average error (EUR per 100 kg)",
+       colour = NULL, linetype = NULL, shape = NULL) +
+  theme_minimal(base_size = 12)
+```
+
+## 5. Is the improvement larger than noise?
+
+The Diebold-Mariano test compares each model with "last value". A positive value means that the model has smaller errors. The version used here includes a small-sample correction, so its values are slightly different from the simpler Python calculation.
+
+```{r dm-test}
+dm_row <- function(i, model) {
+  test <- dm.test(errors[[i]]$last_value, errors[[i]][[model]],
+                  h = horizons[i], power = 1, varestimator = "bartlett")
+  data.frame(weeks = horizons[i], model = model,
+             gain = 100 * (1 - mae[i, model] / mae[i, "last_value"]),
+             dm = unname(test$statistic), p = test$p.value)
+}
+dm <- do.call(rbind, lapply(seq_along(horizons), function(i)
+  do.call(rbind, lapply(c("regression", "arima", "ets"), dm_row, i = i))))
+```
+
+```{r dm-table, echo=FALSE}
+shown <- dm
+shown$model <- c(regression = "Regression", arima = "ARIMA", ets = "ETS")[shown$model]
+shown$gain <- sprintf("%.1f%%", shown$gain)
+shown$dm <- sprintf("%.2f", shown$dm)
+shown$p <- ifelse(shown$p < 0.001, "<0.001", sprintf("%.3f", shown$p))
+kable(shown, row.names = FALSE, align = "rlrrr",
+      col.names = c("Weeks ahead", "Model", "Better than last value by",
+                    "DM statistic", "p-value"))
+```
+
+## 6. Conclusion
+
+```{r conclusion, echo=FALSE, results='asis'}
+labels <- c(last_value = "last value", regression = "the regression",
+            arima = "ARIMA", ets = "ETS")
+for (i in seq_along(horizons)) {
+  best <- names(which.min(mae[i, ]))
+  week_word <- if (horizons[i] == 1) "week" else "weeks"
+  if (best == "last_value") {
+    cat(sprintf("- **%d %s ahead:** no model beats last value.\n",
+                horizons[i], week_word))
+  } else {
+    r <- dm[dm$weeks == horizons[i] & dm$model == best, ]
+    strength <- if (r$p < 0.05) "statistically significant at the 5% level" else
+      "not statistically significant at the 5% level"
+    cat(sprintf("- **%d %s ahead:** %s has the smallest error, %.1f%% below last value. The difference is %s (p %s).\n",
+                horizons[i], week_word, labels[best], r$gain, strength,
+                if (r$p < 0.001) "< 0.001" else sprintf("= %.3f", r$p)))
+  }
+}
+```
+
+**How to read this**
+
+- The test period has only about `r floor(test_weeks / 12)` separate 12-week periods, so the p-values are a guide, not proof.
+- Several models and distances are compared at once, which makes a lucky result more likely.
+- The regression knows the time of year. ARIMA and ETS do not.
+- Choosing the best model from this table and quoting its error would be too optimistic. A fair choice needs new data.
