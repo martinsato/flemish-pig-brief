@@ -7,6 +7,7 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Data download and cleaning
 - [x] Price-cost signal
 - [x] Forecast, backtest and forecast ranges
+- [x] Independent check of the forecast in R
 - [ ] 14-day weather outlook and alerts
 - [ ] Plain-language brief written by an LLM, with every number checked
 - [ ] One-page Power BI dashboard
@@ -102,6 +103,12 @@ At 8 and 12 weeks the model won in all three years, but by only about 5% in the 
 | 8 | 85% | 69% |
 | 12 | 92% | 83% |
 
+## Independent check in R
+
+The forecast is also checked in R, separately from the Python pipeline. The report rebuilds the regression, compares it with ARIMA and ETS models on the same 156 weeks, and repeats the Diebold-Mariano test with a small-sample correction.
+
+**[Read the R report](data/clean/validation.md)** ([source code](data/clean/validation.Rmd))
+
 ## Limitations
 
 - The signal shows price pressure, not a farmer's profit. It leaves out soy, energy, labour and other costs.
@@ -134,8 +141,13 @@ Run the scripts in this order from the main project folder. Results will change 
 | `05_model.py` | Backtests the model against the last value |
 | `06_forecast.py` | Makes the forecast and checks its ranges |
 
+To rebuild the R report, open `data/clean/validation.Rmd` in RStudio and click **Knit**. It needs the packages `forecast`, `ggplot2`, `knitr` and `rmarkdown`.
+
 Raw downloads are saved with their date in `data/raw/`. Clean tables are saved in `data/clean/`.
 
 ## Tools
 
-Python (pandas, NumPy, Matplotlib). Planned: Open-Meteo for weather, an LLM for the written brief and Power BI for the dashboard.
+- **Python** (pandas, NumPy, Matplotlib): data pipeline, signal and forecast
+- **R** (forecast, ggplot2, R Markdown): independent statistical check
+
+Planned: Open-Meteo for weather, an LLM for the written brief and Power BI for the dashboard.
