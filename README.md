@@ -7,7 +7,7 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Data download and cleaning
 - [x] Price-cost signal
 - [x] Forecast, backtest and forecast ranges
-- [x] Independent check of the forecast in R
+- [ ] Independent check of the forecast in R
 - [ ] 14-day weather outlook and alerts
 - [ ] Plain-language brief written by an LLM, with every number checked
 - [ ] One-page Power BI dashboard
@@ -69,18 +69,20 @@ The model is refitted for every forecast, using only information that was known 
 
 ### Forecast ranges
 
-The ranges are based on all past forecast errors since February 2019. They aim to contain the real price 80% of the time.
+The forecast bands use the 80th percentile of past absolute forecast errors since February 2019. Historical coverage is checked with walk-forward forecasts: each range uses only errors available when that forecast would have been made. This is a backtest target, not a guarantee of future coverage.
 
 ## Results
 
 The model was tested on the last 156 weeks against a simple rule: "the price stays as it is today". MAE is the average error in EUR per 100 kg.
 
-| Weeks ahead | MAE last value | MAE model | Improvement |
-|---|---|---|---|
-| 1 | 2.15 | 2.22 | -3% |
-| 4 | 7.49 | 6.84 | 9% |
-| 8 | 12.72 | 10.46 | 18% |
-| 12 | 15.56 | 12.03 | 23% |
+| Weeks ahead | 3-year MAE: last value | 3-year MAE: regression | 3-year gain | Latest-year MAE: last value | Latest-year MAE: regression | Latest-year gain |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 2.15 | 2.22 | -3.3% | 2.72 | 2.74 | -0.5% |
+| 4 | 7.49 | 6.84 | 8.7% | 9.55 | 8.72 | 8.7% |
+| 8 | 12.72 | 10.46 | 17.7% | 15.39 | 14.65 | 4.8% |
+| 12 | 15.56 | 12.03 | 22.7% | 16.97 | 16.08 | 5.2% |
+
+The regression does not beat the baseline at one week, so the live one-week forecast remains the last known price. At 8 and 12 weeks the regression still wins in the latest year, but by much less than earlier.
 
 A second rule, "the same price as one year ago", did much worse (MAE 24.17).
 
@@ -94,20 +96,24 @@ A second rule, "the same price as one year ago", did much worse (MAE 24.17).
 
 At 8 and 12 weeks the model won in all three years, but by only about 5% in the latest one. The evidence is promising, not conclusive.
 
-**How often did the range contain the real price?** (target: 80%)
+**How often did each 80%-target range contain the real price?** (last 3 years / latest year)
 
-| Weeks ahead | Last 3 years | Latest year |
-|---|---|---|
-| 1 | 82% | 79% |
-| 4 | 83% | 65% |
-| 8 | 85% | 69% |
-| 12 | 92% | 83% |
+| Weeks ahead | Expanding history | Trailing 52 weeks | Trailing 156 weeks |
+|---|---:|---:|---:|
+| 1 | 82% / 79% | 76% / 79% | 78% / 71% |
+| 4 | 83% / 65% | 77% / 65% | 79% / 63% |
+| 8 | 85% / 69% | 71% / 60% | 75% / 50% |
+| 12 | 92% / 83% | 74% / 65% | 77% / 58% |
+
+Shorter calibration windows did not improve coverage, so the live ranges remain based on expanding history. As a sensitivity check, using the 90th percentile for the 4- and 8-week ranges raised latest-year coverage to 88% and 87% (96% for each over all three years). Their latest-year average half-widths grew from EUR 13.23 to EUR 17.52 and from EUR 18.66 to EUR 25.82 per 100 kg, respectively. That is a substantial increase and overcovers the 80% target in this backtest, so it is not adopted as the default. The limited, overlapping test history cannot establish future coverage.
+
+The detailed horizon-by-horizon accuracy, coverage and interval-width comparison is saved to [forecast_backtest.csv](data/clean/forecast_backtest.csv).
 
 ## Independent check in R
 
-The forecast is also checked in R, separately from the Python pipeline. The report rebuilds the regression, compares it with ARIMA and ETS models on the same 156 weeks, and repeats the Diebold-Mariano test with a small-sample correction.
+The R report adds descriptive summaries and plots of the pig and grain prices, missing weeks, the price-grain signal, and horizon-level backtest accuracy and coverage. It also checks the forecast independently: it rebuilds the regression, compares it with ARIMA and ETS models on the same 156 weeks, and repeats the Diebold-Mariano test with a small-sample correction.
 
-**[Read the R report](data/clean/validation.md)** ([source code](data/clean/validation.Rmd))
+[**Read the R report**](data/clean/validation.md) ([source code](data/clean/validation.Rmd))
 
 ## Limitations
 
@@ -139,11 +145,11 @@ Run the scripts in this order from the main project folder. Results will change 
 | `03_signal.py` | Calculates and plots the price-cost signal |
 | `04_baseline.py` | Measures the two simple forecasting rules |
 | `05_model.py` | Backtests the model against the last value |
-| `06_forecast.py` | Makes the forecast and checks its ranges |
+| `06_forecast.py` | Makes the forecast and writes horizon-specific backtest metrics |
 
 To rebuild the R report, open `data/clean/validation.Rmd` in RStudio and click **Knit**. It needs the packages `forecast`, `ggplot2`, `knitr` and `rmarkdown`.
 
-Raw downloads are saved with their date in `data/raw/`. Clean tables are saved in `data/clean/`.
+Raw downloads are saved with their date in `data/raw/`. Clean tables, including `forecast.csv` and `forecast_backtest.csv`, are saved in `data/clean/`.
 
 ## Tools
 
