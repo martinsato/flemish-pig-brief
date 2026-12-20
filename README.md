@@ -8,7 +8,7 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Price-cost signal
 - [x] Forecast, backtest and forecast ranges
 - [ ] Independent check of the forecast in R
-- [ ] 14-day weather outlook and alerts
+- [x] 14-day weather outlook and alerts
 - [ ] Plain-language brief written by an LLM, with every number checked
 - [ ] One-page Power BI dashboard
 
@@ -70,6 +70,22 @@ The model is refitted for every forecast, using only information that was known 
 ### Forecast ranges
 
 The forecast bands use the 80th percentile of past absolute forecast errors since February 2019. Historical coverage is checked with walk-forward forecasts: each range uses only errors available when that forecast would have been made. This is a backtest target, not a guarantee of future coverage.
+
+## Weather outlook and alerts
+
+`07_weather.py` downloads a 14-day daily forecast from the [Open-Meteo forecast API](https://open-meteo.com/en/docs). It uses Ghent (51.05 N, 3.72 E) as a named reference point; this is not a forecast for all of Flanders. The outlook contains daily minimum and maximum temperature, precipitation total, and maximum 10 m wind speed.
+
+The script flags days meeting any of these simple, visible thresholds:
+
+| Measure | Informational threshold |
+|---|---|
+| Daily minimum temperature | At or below 0 C |
+| Daily precipitation total | At or above 20 mm |
+| Maximum 10 m wind speed | At or above 60 km/h |
+
+These are screening thresholds, not official severe-weather warnings. Alerts are informational only and are not veterinary or operational advice. Weather is not used by the pig-price model, and the brief does not infer a weather effect on pig prices.
+
+The script prints the compact outlook and writes `data/clean/weather_outlook.csv`; the fetched API response is archived in `data/raw/weather_YYYY-MM-DD.json`. Missing measurements are shown as unavailable and marked in the day's data status; if an alert-relevant measurement is missing, the alert assessment is explicitly incomplete. The script does not use a previous forecast as a fallback. It reports network/API errors and rejects incomplete date coverage or a response whose current-time timestamp differs from fetch time by more than six hours. Forecasts can change and are uncertain, especially toward the end of the 14-day period.
 
 ## Results
 
@@ -134,6 +150,7 @@ python 03_signal.py
 python 04_baseline.py
 python 05_model.py
 python 06_forecast.py
+python 07_weather.py
 ```
 
 Run the scripts in this order from the main project folder. Results will change as new weekly prices are published.
@@ -146,6 +163,13 @@ Run the scripts in this order from the main project folder. Results will change 
 | `04_baseline.py` | Measures the two simple forecasting rules |
 | `05_model.py` | Backtests the model against the last value |
 | `06_forecast.py` | Makes the forecast and writes horizon-specific backtest metrics |
+| `07_weather.py` | Downloads, validates and reports the 14-day Ghent weather outlook and threshold alerts |
+
+Run the weather parser and alert tests without calling the live API:
+
+```bash
+python -m unittest discover -s tests
+```
 
 To rebuild the R report, open `data/clean/validation.Rmd` in RStudio and click **Knit**. It needs the packages `forecast`, `ggplot2`, `knitr` and `rmarkdown`.
 
@@ -155,5 +179,6 @@ Raw downloads are saved with their date in `data/raw/`. Clean tables, including 
 
 - **Python** (pandas, NumPy, Matplotlib): data pipeline, signal and forecast
 - **R** (forecast, ggplot2, R Markdown): independent statistical check
+- **Open-Meteo**: public daily weather forecasts for the Ghent reference point
 
-Planned: Open-Meteo for weather, an LLM for the written brief and Power BI for the dashboard.
+Planned: an LLM for the written brief and Power BI for the dashboard.
