@@ -1,0 +1,151 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.12.0/schema.json",
+  "name": "weather_alerts",
+  "position": {
+    "x": 648,
+    "y": 564,
+    "z": 0,
+    "height": 250,
+    "width": 608,
+    "tabOrder": 5
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weather"
+                    }
+                  },
+                  "Property": "date"
+                }
+              },
+              "queryRef": "Weather.date",
+              "nativeQueryRef": "Date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weather"
+                    }
+                  },
+                  "Property": "fetched_at_utc"
+                }
+              },
+              "queryRef": "Weather.fetched_at_utc",
+              "nativeQueryRef": "Fetched UTC"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weather"
+                    }
+                  },
+                  "Property": "precipitation_mm"
+                }
+              },
+              "queryRef": "Weather.precipitation_mm",
+              "nativeQueryRef": "Rain mm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weather"
+                    }
+                  },
+                  "Property": "maximum_wind_kmh"
+                }
+              },
+              "queryRef": "Weather.maximum_wind_kmh",
+              "nativeQueryRef": "Max wind km/h"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weather"
+                    }
+                  },
+                  "Property": "alerts"
+                }
+              },
+              "queryRef": "Weather.alerts",
+              "nativeQueryRef": "Threshold alerts"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Weather"
+                    }
+                  },
+                  "Property": "data_status"
+                }
+              },
+              "queryRef": "Weather.data_status",
+              "nativeQueryRef": "Data status"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {},
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Ghent outlook - alerts are informational, not official warnings'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Thresholds: minimum <=0 C, rain >=20 mm/day, wind >=60 km/h. Unavailable status means run 07_weather.py and refresh.'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

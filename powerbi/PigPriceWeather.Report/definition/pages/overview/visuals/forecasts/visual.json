@@ -1,0 +1,165 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.12.0/schema.json",
+  "name": "forecasts",
+  "position": {
+    "x": 648,
+    "y": 292,
+    "z": 0,
+    "height": 250,
+    "width": 608,
+    "tabOrder": 3
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Forecast"
+                    }
+                  },
+                  "Property": "week_start"
+                }
+              },
+              "queryRef": "Forecast.week_start",
+              "nativeQueryRef": "Forecast date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Forecast"
+                    }
+                  },
+                  "Property": "weeks_ahead"
+                }
+              },
+              "queryRef": "Forecast.weeks_ahead",
+              "nativeQueryRef": "Weeks ahead"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Forecast"
+                    }
+                  },
+                  "Property": "forecast"
+                }
+              },
+              "queryRef": "Forecast.forecast",
+              "nativeQueryRef": "Point"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Forecast"
+                    }
+                  },
+                  "Property": "low"
+                }
+              },
+              "queryRef": "Forecast.low",
+              "nativeQueryRef": "Low"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Forecast"
+                    }
+                  },
+                  "Property": "high"
+                }
+              },
+              "queryRef": "Forecast.high",
+              "nativeQueryRef": "High"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Forecast"
+                    }
+                  },
+                  "Property": "coverage_3y_pct"
+                }
+              },
+              "queryRef": "Forecast.coverage_3y_pct",
+              "nativeQueryRef": "3-year coverage %"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Forecast"
+                    }
+                  },
+                  "Property": "coverage_last_year_pct"
+                }
+              },
+              "queryRef": "Forecast.coverage_last_year_pct",
+              "nativeQueryRef": "Latest-year coverage %"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {},
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Class E forecast - Belgium (EUR/100 kg)'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Low/high are 80th-percentile past absolute-error ranges, not guarantees. Latest-year coverage is backtest coverage; the 1-week point is the last observed price.'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

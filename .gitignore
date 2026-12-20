@@ -2,3 +2,5 @@
 .Rhistory
 .RData
 .Ruserdata
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
