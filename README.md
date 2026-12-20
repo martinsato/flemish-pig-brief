@@ -9,7 +9,7 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Forecast, backtest and forecast ranges
 - [ ] Independent check of the forecast in R
 - [x] 14-day weather outlook and alerts
-- [ ] Plain-language brief written by an LLM, with every number checked
+- [x] Plain-language weekly summary with source-checked figures and optional LLM wording
 - [ ] One-page Power BI dashboard
 
 ## The problem
@@ -150,6 +150,7 @@ python 03_signal.py
 python 04_baseline.py
 python 05_model.py
 python 06_forecast.py
+python 08_summary.py
 python 07_weather.py
 ```
 
@@ -164,6 +165,11 @@ Run the scripts in this order from the main project folder. Results will change 
 | `05_model.py` | Backtests the model against the last value |
 | `06_forecast.py` | Makes the forecast and writes horizon-specific backtest metrics |
 | `07_weather.py` | Downloads, validates and reports the 14-day Ghent weather outlook and threshold alerts |
+| `08_summary.py` | Writes `data/clean/weekly_summary.md` from the cleaned signal and forecast data |
+
+The summary needs `signal.csv` and `forecast.csv`; it does not depend on the weather script. It works without an LLM and uses a deterministic plain-language lead by default. To enable optional wording from an OpenAI-compatible chat-completions service, set `SUMMARY_API_URL` to the full chat-completions endpoint (HTTPS except for loopback) and `SUMMARY_MODEL` to the model name. Set `SUMMARY_API_KEY` in the environment when the service requires one; do not put credentials in the repository. The model receives only categorical signal/forecast descriptions, and its text is rejected if it contains numbers or date tokens. When enabled, the generated lead is labelled; every figure and date in the saved summary is formatted from validated rows in `signal.csv` and `forecast.csv`. If an enabled service fails or returns invalid text, the script exits with an error and does not write a replacement summary.
+
+The summary does not read or report weather data. The weather feature is a separate, unmerged change, so weather is explicitly omitted from this output.
 
 Run the weather parser and alert tests without calling the live API:
 
@@ -173,7 +179,7 @@ python -m unittest discover -s tests
 
 To rebuild the R report, open `data/clean/validation.Rmd` in RStudio and click **Knit**. It needs the packages `forecast`, `ggplot2`, `knitr` and `rmarkdown`.
 
-Raw downloads are saved with their date in `data/raw/`. Clean tables, including `forecast.csv` and `forecast_backtest.csv`, are saved in `data/clean/`.
+Raw downloads are saved with their date in `data/raw/`. Clean tables, including `forecast.csv`, `forecast_backtest.csv` and `weekly_summary.md`, are saved in `data/clean/`.
 
 ## Tools
 
