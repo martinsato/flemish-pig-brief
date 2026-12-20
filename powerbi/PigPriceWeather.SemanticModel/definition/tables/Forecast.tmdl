@@ -1,0 +1,55 @@
+table Forecast
+
+	column week_start
+		dataType: dateTime
+		formatString: dd mmm yyyy
+		summarizeBy: none
+		sourceColumn: week_start
+
+	column weeks_ahead
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: weeks_ahead
+
+	column forecast
+		dataType: decimal
+		formatString: € #,##0.00
+		summarizeBy: sum
+		sourceColumn: forecast
+
+	column low
+		dataType: decimal
+		formatString: € #,##0.00
+		summarizeBy: sum
+		sourceColumn: low
+
+	column high
+		dataType: decimal
+		formatString: € #,##0.00
+		summarizeBy: sum
+		sourceColumn: high
+
+	column coverage_3y_pct
+		dataType: decimal
+		formatString: 0.0"%"
+		summarizeBy: average
+		sourceColumn: coverage_3y_pct
+
+	column coverage_last_year_pct
+		dataType: decimal
+		formatString: 0.0"%"
+		summarizeBy: average
+		sourceColumn: coverage_last_year_pct
+
+	partition Forecast = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents(ProjectRoot & "\data\clean\forecast.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Headers, {{"week_start", type date}, {"weeks_ahead", Int64.Type}, {"forecast", type number}, {"low", type number}, {"high", type number}, {"inside_3y_%", type number}, {"inside_last_year_%", type number}}, "en-US"),
+					Renamed = Table.RenameColumns(Typed, {{"inside_3y_%", "coverage_3y_pct"}, {"inside_last_year_%", "coverage_last_year_pct"}}),
+					Selected = Table.SelectColumns(Renamed, {"week_start", "weeks_ahead", "forecast", "low", "high", "coverage_3y_pct", "coverage_last_year_pct"})
+				in
+					Selected

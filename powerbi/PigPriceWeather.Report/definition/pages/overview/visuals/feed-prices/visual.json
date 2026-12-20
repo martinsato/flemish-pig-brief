@@ -1,0 +1,111 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.12.0/schema.json",
+  "name": "feed_prices",
+  "position": {
+    "x": 648,
+    "y": 20,
+    "z": 0,
+    "height": 250,
+    "width": 608,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "FeedPrices"
+                    }
+                  },
+                  "Property": "week_start"
+                }
+              },
+              "queryRef": "FeedPrices.week_start",
+              "nativeQueryRef": "week_start"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "FeedPrices"
+                    }
+                  },
+                  "Property": "Feed wheat"
+                }
+              },
+              "queryRef": "FeedPrices.Feed wheat",
+              "nativeQueryRef": "Feed wheat"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "FeedPrices"
+                    }
+                  },
+                  "Property": "Feed barley"
+                }
+              },
+              "queryRef": "FeedPrices.Feed barley",
+              "nativeQueryRef": "Feed barley"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "FeedPrices"
+                  }
+                },
+                "Property": "week_start"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "objects": {},
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Feed wheat and barley - Brussels (EUR/tonne)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
