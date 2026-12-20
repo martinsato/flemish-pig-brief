@@ -16,7 +16,12 @@ table PigPrices
 		mode: import
 		source =
 				let
-					Source = Csv.Document(File.Contents(ProjectRoot & "\data\clean\pig_prices.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					Root = Text.TrimEnd(Text.Trim(ProjectRoot), {"\", "/"}),
+					Source =
+						if Root = "" then
+							error Error.Record("ProjectRootNotConfigured", "Set the ProjectRoot parameter to the local repository root before refreshing.", null)
+						else
+							Csv.Document(File.Contents(Root & "\data\clean\pig_prices.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 					Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 					Typed = Table.TransformColumnTypes(Headers, {{"week_start", type date}, {"pigClass", type text}, {"price_eur", type number}, {"unit", type text}}, "en-US"),
 					ClassE = Table.SelectRows(Typed, each [pigClass] = "E" and [week_start] >= #date(2015, 11, 16)),

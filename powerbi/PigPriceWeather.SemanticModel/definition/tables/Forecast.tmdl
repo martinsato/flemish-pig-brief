@@ -46,7 +46,12 @@ table Forecast
 		mode: import
 		source =
 				let
-					Source = Csv.Document(File.Contents(ProjectRoot & "\data\clean\forecast.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+					Root = Text.TrimEnd(Text.Trim(ProjectRoot), {"\", "/"}),
+					Source =
+						if Root = "" then
+							error Error.Record("ProjectRootNotConfigured", "Set the ProjectRoot parameter to the local repository root before refreshing.", null)
+						else
+							Csv.Document(File.Contents(Root & "\data\clean\forecast.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 					Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 					Typed = Table.TransformColumnTypes(Headers, {{"week_start", type date}, {"weeks_ahead", Int64.Type}, {"forecast", type number}, {"low", type number}, {"high", type number}, {"inside_3y_%", type number}, {"inside_last_year_%", type number}}, "en-US"),
 					Renamed = Table.RenameColumns(Typed, {{"inside_3y_%", "coverage_3y_pct"}, {"inside_last_year_%", "coverage_last_year_pct"}}),

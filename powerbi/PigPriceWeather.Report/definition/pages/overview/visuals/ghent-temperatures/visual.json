@@ -3,11 +3,11 @@
   "name": "ghent_temperatures",
   "position": {
     "x": 24,
-    "y": 564,
+    "y": 624,
     "z": 0,
-    "height": 250,
+    "height": 215,
     "width": 608,
-    "tabOrder": 4
+    "tabOrder": 5
   },
   "visual": {
     "visualType": "lineChart",

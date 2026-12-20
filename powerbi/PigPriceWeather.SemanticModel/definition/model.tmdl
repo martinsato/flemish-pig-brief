@@ -11,3 +11,4 @@ ref table FeedPrices
 ref table Signal
 ref table Forecast
 ref table Weather
+ref table WeatherStatus

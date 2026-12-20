@@ -183,11 +183,13 @@ Raw downloads are saved with their date in `data/raw/`. Clean tables, including 
 
 ## Power BI dashboard
 
-Open `powerbi/PigPriceWeather.pbip` in Power BI Desktop. The report is one page and reads the cleaned CSV outputs directly through the `ProjectRoot` Power Query parameter. On first open, if this checkout has moved, set `ProjectRoot` to the repository root folder in **Transform data > Manage parameters**, then choose **Refresh**. After running the data pipeline, refresh the report to load the latest prices and forecast.
+Open `powerbi/PigPriceWeather.pbip` in Power BI Desktop. The report is one page and reads the cleaned CSV outputs through the `ProjectRoot` Power Query parameter; its default is intentionally blank, so no workstation-specific path is embedded. Before refreshing, open **Transform data > Manage parameters**, set `ProjectRoot` to the full local path of this repository's root folder (the folder containing `README.md` and `data`), and apply the change. Then choose **Refresh**. Reapply the parameter if the repository is moved to another folder or computer.
+
+The pig-price, feed-price, signal and forecast tables require their corresponding CSVs in `data/clean/`; run the data pipeline above to rebuild them. Once `ProjectRoot` is configured, a missing `weather_outlook.csv` does not stop those tables from loading.
 
 The price series and forecast are Belgian data, not Flanders-only figures. Pig prices are EUR per 100 kg; feed wheat and barley are EUR per tonne; the price-grain signal is kg of grain per kg of pig meat. Forecast low/high values are historical-error ranges, not guarantees; the forecast table also shows latest-year backtest coverage. Weather is an independent 14-day forecast for Ghent, not all of Flanders, and is not used by or presented as a cause of price changes.
 
-`data/clean/weather_outlook.csv` is optional. If it is absent, the weather table displays an unavailable message and the temperature chart has no data. To populate them, run `python 07_weather.py` from the repository root, then refresh the report. The displayed threshold alerts are informational screening flags, not official severe-weather warnings or operational advice.
+`data/clean/weather_outlook.csv` is optional. If it is absent, the Weather table is empty with its expected schema, the temperature and alerts visuals have no rows, and the weather availability panel explains how to generate the file. To populate them, run `python 07_weather.py` from the repository root, then refresh the report. The displayed threshold alerts are informational screening flags, not official severe-weather warnings or operational advice.
 
 ## Tools
 

@@ -66,9 +66,8 @@ table Weather
 		mode: import
 		source =
 				let
-					WeatherPath = ProjectRoot & "\data\clean\weather_outlook.csv",
-					FileResult = try File.Contents(WeatherPath),
-					Missing = #table(
+					Root = Text.TrimEnd(Text.Trim(ProjectRoot), {"\", "/"}),
+					EmptyWeather = #table(
 						type table [
 							date = nullable date,
 							minimum_temperature_c = nullable number,
@@ -82,18 +81,27 @@ table Weather
 							latitude = nullable number,
 							longitude = nullable number
 						],
-						{{null, null, null, null, null, "Weather unavailable: run 07_weather.py, then refresh.", "Unavailable", null, "Ghent, Belgium", 51.05, 3.72}}
+						{}
 					),
 					WeatherData =
-						if FileResult[HasError] then
-							Missing
+						if Root = "" then
+							EmptyWeather
 						else
 							let
-								Source = Csv.Document(FileResult[Value], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-								Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-								Typed = Table.TransformColumnTypes(Headers, {{"date", type date}, {"minimum_temperature_c", type number}, {"maximum_temperature_c", type number}, {"precipitation_mm", type number}, {"maximum_wind_kmh", type number}, {"alerts", type text}, {"data_status", type text}, {"fetched_at_utc", type text}, {"reference_location", type text}, {"latitude", type number}, {"longitude", type number}}, "en-US"),
-								Selected = Table.SelectColumns(Typed, {"date", "minimum_temperature_c", "maximum_temperature_c", "precipitation_mm", "maximum_wind_kmh", "alerts", "data_status", "fetched_at_utc", "reference_location", "latitude", "longitude"})
+								Files = Folder.Contents(Root & "\data\clean"),
+								WeatherFiles = Table.SelectRows(Files, each [Name] = "weather_outlook.csv"),
+								LoadedWeather =
+									if Table.IsEmpty(WeatherFiles) then
+										EmptyWeather
+									else
+										let
+											Source = Csv.Document(WeatherFiles{0}[Content], [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+											Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+											Typed = Table.TransformColumnTypes(Headers, {{"date", type date}, {"minimum_temperature_c", type number}, {"maximum_temperature_c", type number}, {"precipitation_mm", type number}, {"maximum_wind_kmh", type number}, {"alerts", type text}, {"data_status", type text}, {"fetched_at_utc", type text}, {"reference_location", type text}, {"latitude", type number}, {"longitude", type number}}, "en-US"),
+											Selected = Table.SelectColumns(Typed, {"date", "minimum_temperature_c", "maximum_temperature_c", "precipitation_mm", "maximum_wind_kmh", "alerts", "data_status", "fetched_at_utc", "reference_location", "latitude", "longitude"})
+										in
+											Selected
 							in
-								Selected
+								LoadedWeather
 				in
 					WeatherData

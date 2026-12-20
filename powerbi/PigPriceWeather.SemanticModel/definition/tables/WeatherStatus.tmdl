@@ -1,0 +1,26 @@
+table WeatherStatus
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	partition WeatherStatus = m
+		mode: import
+		source =
+				let
+					Root = Text.TrimEnd(Text.Trim(ProjectRoot), {"\", "/"}),
+					Status =
+						if Root = "" then
+							"Unavailable: set ProjectRoot to this checkout's repository root."
+						else
+							let
+								Files = Folder.Contents(Root & "\data\clean"),
+								WeatherFiles = Table.SelectRows(Files, each [Name] = "weather_outlook.csv")
+							in
+								if Table.IsEmpty(WeatherFiles) then
+									"Unavailable: run python 07_weather.py, then refresh."
+								else
+									"Available: Ghent outlook dates and fetch time are shown in the table."
+				in
+					#table(type table [status = text], {{Status}})
