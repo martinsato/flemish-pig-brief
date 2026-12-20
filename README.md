@@ -169,7 +169,7 @@ Run the scripts in this order from the main project folder. Results will change 
 
 The summary needs `signal.csv` and `forecast.csv`; it does not depend on the weather script. It works without an LLM and uses a deterministic plain-language lead by default. To enable optional wording from an OpenAI-compatible chat-completions service, set `SUMMARY_API_URL` to the full chat-completions endpoint (HTTPS except for loopback) and `SUMMARY_MODEL` to the model name. Set `SUMMARY_API_KEY` in the environment when the service requires one; do not put credentials in the repository. The model receives only categorical signal/forecast descriptions, and its text is rejected if it contains numbers or date tokens. When enabled, the generated lead is labelled; every figure and date in the saved summary is formatted from validated rows in `signal.csv` and `forecast.csv`. If an enabled service fails or returns invalid text, the script exits with an error and does not write a replacement summary.
 
-The summary does not read or report weather data. The weather feature is a separate, unmerged change, so weather is explicitly omitted from this output.
+The summary does not read or report weather data; it uses only the price-cost signal and forecast.
 
 Run the weather parser and alert tests without calling the live API:
 

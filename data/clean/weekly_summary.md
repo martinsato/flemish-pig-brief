@@ -15,4 +15,4 @@ The latest pig price is **EUR 135.99 per 100 kg** for the week starting **2026-1
 
 The forecast range describes uncertainty in past errors; it is not a guarantee.
 
-Weather is omitted from this summary because the separate weather change is not merged.
+Weather is omitted from this summary; it uses only the price-cost signal and forecast.
