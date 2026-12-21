@@ -10,7 +10,7 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [ ] Independent check of the forecast in R
 - [x] 14-day weather outlook and alerts
 - [x] Plain-language weekly summary with source-checked figures and optional LLM wording
-- [ ] One-page Power BI dashboard
+- [x] Interactive R Shiny dashboard
 
 ## The problem
 
@@ -181,20 +181,31 @@ To rebuild the R report, open `data/clean/validation.Rmd` in RStudio and click *
 
 Raw downloads are saved with their date in `data/raw/`. Clean tables, including `forecast.csv`, `forecast_backtest.csv` and `weekly_summary.md`, are saved in `data/clean/`.
 
-## Power BI dashboard
+## Interactive Shiny dashboard
 
-Open `powerbi/PigPriceWeather.pbip` in Power BI Desktop. The report is one page and reads the cleaned CSV outputs through the `ProjectRoot` Power Query parameter; its default is intentionally blank, so no workstation-specific path is embedded. Before refreshing, open **Transform data > Manage parameters**, set `ProjectRoot` to the full local path of this repository's root folder (the folder containing `README.md` and `data`), and apply the change. Then choose **Refresh**. Reapply the parameter if the repository is moved to another folder or computer.
+From the repository root, install the dashboard's R packages once and launch it:
 
-The pig-price, feed-price, signal and forecast tables require their corresponding CSVs in `data/clean/`; run the data pipeline above to rebuild them. Once `ProjectRoot` is configured, a missing `weather_outlook.csv` does not stop those tables from loading.
+```r
+install.packages(c("shiny", "bslib", "plotly"))
+shiny::runApp(".")
+```
 
-The price series and forecast are Belgian data, not Flanders-only figures. Pig prices are EUR per 100 kg; feed wheat and barley are EUR per tonne; the price-grain signal is kg of grain per kg of pig meat. Forecast low/high values are historical-error ranges, not guarantees; the forecast table also shows latest-year backtest coverage. Weather is an independent 14-day forecast for Ghent, not all of Flanders, and is not used by or presented as a cause of price changes.
+The sidebar lets you choose a single price series, filter historical dates, and select forecast horizons. The dashboard shows an interactive price chart, the price-grain signal against its full-history median, forecast points with their historical-error ranges, and the weather outlook and threshold flags when available. Pig and feed prices use separate units, so the app plots one series at a time rather than implying they share a scale.
 
-`data/clean/weather_outlook.csv` is optional. If it is absent, the Weather table is empty with its expected schema, the temperature and alerts visuals have no rows, and the weather availability panel explains how to generate the file. To populate them, run `python 07_weather.py` from the repository root, then refresh the report. The displayed threshold alerts are informational screening flags, not official severe-weather warnings or operational advice.
+The app reads the cleaned CSV outputs from `data/clean/`. Run the data pipeline above to rebuild the required pig-price, feed-price, signal and forecast files before launching it. `weather_outlook.csv` is optional: when absent, the app explains that no weather outlook is available and gives the command to create one; it does not reuse an older forecast. To fetch a new 14-day Ghent outlook, run `python 07_weather.py` from the repository root, then restart the app.
+
+The price series and forecast are Belgian data, not Flanders-only figures. Pig prices are EUR per 100 kg; feed wheat and barley are EUR per tonne; the price-grain signal is kg of grain per kg of pig meat. Forecast low/high values are 80th-percentile historical-error ranges, not guarantees, and recent backtest coverage is shown as context. Weather is an independent forecast for Ghent, not all of Flanders, and is not used by or presented as a cause of price changes. Threshold flags are informational screening only, not official severe-weather warnings or operational advice.
+
+Run the dashboard data-loader tests with base R (no Shiny packages required):
+
+```bash
+Rscript tests/test_dashboard_data.R
+```
 
 ## Tools
 
 - **Python** (pandas, NumPy, Matplotlib): data pipeline, signal and forecast
-- **R** (forecast, ggplot2, R Markdown): independent statistical check
+- **R** (Shiny, bslib, Plotly): interactive dashboard; forecast, ggplot2 and R Markdown for the independent statistical check
 - **Open-Meteo**: public daily weather forecasts for the Ghent reference point
 
-The optional LLM can provide wording for the written brief; Power BI Desktop is used for the dashboard.
+The optional LLM can provide wording for the written brief; the dashboard runs locally with R Shiny.
