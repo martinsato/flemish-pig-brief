@@ -1,3 +1,5 @@
+import argparse
+from datetime import date
 import subprocess
 import sys
 from pathlib import Path
@@ -15,7 +17,23 @@ SCRIPTS = (
 )
 
 
-def main():
+def main(snapshot_date=None):
+    if snapshot_date is not None:
+        try:
+            snapshot_date = date.fromisoformat(snapshot_date).isoformat()
+        except ValueError:
+            print("Snapshot date must be YYYY-MM-DD.", file=sys.stderr)
+            return 1
+        snapshots = {
+            "01_pigs.py": PROJECT_ROOT / "data" / "raw" / f"pigs_{snapshot_date}.json",
+            "02_feed.py": PROJECT_ROOT / "data" / "raw" / f"cereals_{snapshot_date}.json",
+        }
+        missing = [str(path) for path in snapshots.values() if not path.is_file()]
+        if missing:
+            print("Missing archived snapshots: " + ", ".join(missing), file=sys.stderr)
+            return 1
+    else:
+        snapshots = {}
     for script in SCRIPTS:
         script_path = PROJECT_ROOT / script
         if not script_path.is_file():
@@ -24,8 +42,11 @@ def main():
 
         print(f"[pipeline] Running {script}", flush=True)
         try:
+            command = [sys.executable, str(script_path)]
+            if script in snapshots:
+                command.extend(["--raw-file", str(snapshots[script])])
             result = subprocess.run(
-                [sys.executable, str(script_path)],
+                command,
                 cwd=PROJECT_ROOT,
                 check=False,
             )
@@ -45,4 +66,6 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description="Run the pig-market data pipeline")
+    parser.add_argument("--snapshot-date", help="Offline replay of both archived JSON files (YYYY-MM-DD)")
+    raise SystemExit(main(parser.parse_args().snapshot_date))

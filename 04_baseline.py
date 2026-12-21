@@ -1,9 +1,8 @@
 import pandas as pd
 
-pigs = pd.read_csv("data/clean/pig_prices.csv", parse_dates=["week_start"])
-y = pigs[pigs["pigClass"] == "E"].set_index("week_start")["price_eur"]
-y = y[y.index >= "2015-11-16"].asfreq("7D")
-assert y.notna().all(), "Missing weeks"
+from forecast_model import load_class_e
+
+y = load_class_e()
 
 TEST_WEEKS = 156  # last 3 years
 rows = []

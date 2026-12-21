@@ -1,0 +1,49 @@
+name: Weekly market brief
+
+on:
+  schedule:
+    # Friday 09:17 UTC (10:17 CET / 11:17 CEST).
+    - cron: '17 9 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-market-brief
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install pinned dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run unit tests before refresh
+        run: python -m unittest discover -s tests
+      - name: Download, validate and forecast
+        run: python run_pipeline.py
+      - name: Publish completed weekly brief
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-brief-${{ github.run_id }}
+          retention-days: 90
+          if-no-files-found: error
+          path: |
+            data/raw/*.json
+            data/clean/pig_prices.csv
+            data/clean/feed_prices.csv
+            data/clean/signal.csv
+            data/clean/forecast.csv
+            data/clean/forecast_backtest.csv
+            data/clean/weekly_summary.md
+            pig_price.png
+            signal.png

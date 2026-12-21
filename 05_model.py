@@ -1,39 +1,20 @@
 import numpy as np
 import pandas as pd
 
-# ---------- 1. Load the class E pig price ----------
-pigs = pd.read_csv("data/clean/pig_prices.csv", parse_dates=["week_start"])
-y = pigs[pigs["pigClass"] == "E"].set_index("week_start")["price_eur"]
-y = y[y.index >= "2015-11-16"].asfreq("7D")
-assert y.notna().all(), "Missing weeks"
+from forecast_model import load_class_e, build_features, regression_forecast
 
-TEST_WEEKS = 156  # last 3 years
-angle = 2 * np.pi * y.index.dayofyear / 365.25
-
-# ---------- 2. What we know in each week ----------
-X = pd.DataFrame({
-    "const": 1.0,
-    "change_1w": y.diff(1),
-    "change_4w": y.diff(4),
-    "vs_year_avg": y - y.rolling(52).mean(),
-    "season_sin": np.sin(angle),
-    "season_cos": np.cos(angle),
-}, index=y.index)
+y = load_class_e()
+X = build_features(y)
+TEST_WEEKS = 156
 
 # ---------- 3. Backtest: model against "last value" ----------
 rows = []
 errors = {}
 for h in [1, 4, 8, 12]:
-    change = y.shift(-h) - y    # what we want to predict
     model_err, naive_err = [], []
     for target in range(len(y) - TEST_WEEKS, len(y)):
         now = target - h
-        # only learn from outcomes already known "now"
-        past = slice(52, now - h + 1)
-        coef, *_ = np.linalg.lstsq(
-            X.iloc[past].to_numpy(), change.iloc[past].to_numpy(), rcond=None
-        )
-        forecast = y.iloc[now] + X.iloc[now].to_numpy() @ coef
+        forecast = regression_forecast(y, X, now, h)
         model_err.append(abs(y.iloc[target] - forecast))
         naive_err.append(abs(y.iloc[target] - y.iloc[now]))
 

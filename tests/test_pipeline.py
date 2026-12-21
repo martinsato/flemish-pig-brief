@@ -47,5 +47,27 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("exit code 7", stderr.getvalue())
 
 
+    def test_snapshot_replay_passes_files_only_to_ingestion_scripts(self):
+        with patch.object(run_pipeline.subprocess, "run",
+                          return_value=subprocess.CompletedProcess([], 0)) as run:
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = run_pipeline.main("2026-12-16")
+        self.assertEqual(result, 0)
+        commands = [c.args[0] for c in run.call_args_list]
+        for i, prefix in enumerate(("pigs", "cereals")):
+            self.assertEqual(commands[i][-2], "--raw-file")
+            self.assertEqual(commands[i][-1], str(run_pipeline.PROJECT_ROOT / "data" /
+                "raw" / f"{prefix}_2026-12-16.json"))
+        for command in commands[2:]:
+            self.assertEqual(len(command), 2)
+
+    def test_missing_snapshots_fail_before_running_scripts(self):
+        with patch.object(run_pipeline.subprocess, "run") as run:
+            with contextlib.redirect_stderr(io.StringIO()):
+                result = run_pipeline.main("2000-01-01")
+        self.assertEqual(result, 1)
+        run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
