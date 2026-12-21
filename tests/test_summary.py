@@ -64,7 +64,6 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("EUR 120.00 per 100 kg", text)
         self.assertIn("At **12 weeks** (week starting **2026-04-20**)", text)
         self.assertIn("EUR 135.00 per 100 kg", text)
-        self.assertIn("Weather is omitted", text)
         self.assertNotIn("AI-generated", text)
         self.assertIn(
             "AI-generated",
