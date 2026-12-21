@@ -3,7 +3,6 @@ import sys
 from pathlib import Path
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent
 SCRIPTS = (
     "01_pigs.py",
     "02_feed.py",
@@ -13,6 +12,27 @@ SCRIPTS = (
     "06_forecast.py",
     "08_summary.py",
 )
+
+
+def find_project_root(script_file=None, start_dir=None):
+    candidates = []
+    if script_file:
+        candidates.append(Path(script_file).resolve().parent)
+
+    working_directory = Path(start_dir or Path.cwd()).resolve()
+    candidates.extend((working_directory, *working_directory.parents))
+    for candidate in dict.fromkeys(candidates):
+        if all((candidate / script).is_file() for script in SCRIPTS):
+            return candidate
+
+    raise FileNotFoundError(
+        "Could not locate the project root. Run this from the repository "
+        "directory, or change the notebook's working directory to the "
+        "directory containing run_pipeline.py."
+    )
+
+
+PROJECT_ROOT = find_project_root(globals().get("__file__"))
 
 
 def main():

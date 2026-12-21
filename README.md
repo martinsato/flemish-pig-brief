@@ -132,6 +132,14 @@ python run_pipeline.py
 
 The runner uses the current Python interpreter, runs each script with the repository root as its working directory, and streams its output. It stops at the first failure and reports the script name and exit code. Results change as new weekly prices are published.
 
+In Jupyter, first set the notebook working directory to the repository root (the folder containing `run_pipeline.py`), then run this cell:
+
+```python
+%run run_pipeline.py
+```
+
+Alternatively, run `!python run_pipeline.py` from that directory. Run the file; do not paste its source code into a notebook cell.
+
 | Script | What it does |
 |---|---|
 | `01_pigs.py` | Downloads and cleans pig prices |
