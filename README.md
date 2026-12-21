@@ -127,16 +127,10 @@ The R report adds descriptive summaries and plots of the pig and grain prices, m
 
 ```bash
 pip install numpy pandas requests matplotlib
-python 01_pigs.py
-python 02_feed.py
-python 03_signal.py
-python 04_baseline.py
-python 05_model.py
-python 06_forecast.py
-python 08_summary.py
+python run_pipeline.py
 ```
 
-Run the scripts in this order from the main project folder. Results will change as new weekly prices are published.
+The runner uses the current Python interpreter, runs each script with the repository root as its working directory, and streams its output. It stops at the first failure and reports the script name and exit code. Results change as new weekly prices are published.
 
 | Script | What it does |
 |---|---|
@@ -168,6 +162,8 @@ From the repository root, install the dashboard's R packages once and launch it:
 install.packages(c("shiny", "bslib", "plotly"))
 shiny::runApp(".")
 ```
+
+Run the Python pipeline separately with `python run_pipeline.py` before starting the dashboard when you want to refresh its input data. The pipeline does not start or wait for the Shiny server.
 
 The sidebar lets you choose a single price series, filter historical dates, and select forecast horizons. The dashboard shows an interactive price chart, the price-grain signal against its full-history median, and forecast points with their historical-error ranges. Pig and feed prices use separate units, so the app plots one series at a time rather than implying they share a scale.
 
