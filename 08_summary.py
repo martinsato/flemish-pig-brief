@@ -393,8 +393,6 @@ def render_summary(metrics, qualitative_lead=None):
             "",
             "The forecast range describes uncertainty in past errors; it is not a guarantee.",
             "",
-            "Weather is omitted from this summary; it uses only the price-cost signal and forecast.",
-            "",
         ]
     )
     return "\n".join(lines)

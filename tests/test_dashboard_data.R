@@ -70,37 +70,7 @@ test_required_data_and_class_filter <- function() {
   stopifnot(all(data$pig$pigClass == "E"))
   stopifnot(inherits(data$pig$week_start, "Date"))
   stopifnot(is.numeric(data$feed[["Feed wheat"]]))
-  stopifnot(identical(data$weather_available, FALSE))
-  stopifnot(nrow(data$weather) == 0)
-  stopifnot(grepl("07_weather.py", data$weather_message, fixed = TRUE))
-}
-
-test_optional_weather_is_loaded_when_present <- function() {
-  root <- make_project()
-  on.exit(unlink(root, recursive = TRUE))
-  path <- file.path(root, "data", "clean", "weather_outlook.csv")
-  write_fixture(
-    path,
-    dashboard_columns$weather,
-    data.frame(
-      date = "2026-01-05",
-      minimum = 1.5,
-      maximum = 7.5,
-      precipitation = 0,
-      wind = 20,
-      alerts = "No configured thresholds reached",
-      status = "Complete",
-      fetched = "2026-01-05T12:00:00Z",
-      location = "Ghent, Belgium",
-      latitude = 51.05,
-      longitude = 3.72
-    )
-  )
-  data <- load_dashboard_data(root)
-  stopifnot(identical(data$weather_available, TRUE))
-  stopifnot(nrow(data$weather) == 1)
-  stopifnot(inherits(data$weather$date, "Date"))
-  stopifnot(data$weather$maximum_temperature_c[[1]] == 7.5)
+  stopifnot(identical(names(data), c("pig", "feed", "signal", "forecast")))
 }
 
 test_missing_required_output_is_not_silently_ignored <- function() {
@@ -137,7 +107,6 @@ test_missing_signal_values_remain_missing <- function() {
 }
 
 test_required_data_and_class_filter()
-test_optional_weather_is_loaded_when_present()
 test_missing_required_output_is_not_silently_ignored()
 test_invalid_numeric_data_is_reported()
 test_missing_signal_values_remain_missing()

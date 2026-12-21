@@ -5,11 +5,6 @@ dashboard_columns <- list(
   forecast = c(
     "week_start", "weeks_ahead", "forecast", "low", "high",
     "inside_3y_%", "inside_last_year_%"
-  ),
-  weather = c(
-    "date", "minimum_temperature_c", "maximum_temperature_c",
-    "precipitation_mm", "maximum_wind_kmh", "alerts", "data_status",
-    "fetched_at_utc", "reference_location", "latitude", "longitude"
   )
 )
 
@@ -82,24 +77,6 @@ parse_dashboard_numbers <- function(data, columns, label, required = character()
   data
 }
 
-empty_weather_table <- function() {
-  data.frame(
-    date = as.Date(character()),
-    minimum_temperature_c = numeric(),
-    maximum_temperature_c = numeric(),
-    precipitation_mm = numeric(),
-    maximum_wind_kmh = numeric(),
-    alerts = character(),
-    data_status = character(),
-    fetched_at_utc = character(),
-    reference_location = character(),
-    latitude = numeric(),
-    longitude = numeric(),
-    stringsAsFactors = FALSE,
-    check.names = FALSE
-  )
-}
-
 load_dashboard_data <- function(project_root = ".") {
   clean_dir <- file.path(project_root, "data", "clean")
 
@@ -162,58 +139,10 @@ load_dashboard_data <- function(project_root = ".") {
     stop("Forecast output contains no forecast rows.", call. = FALSE)
   }
 
-  weather_path <- file.path(clean_dir, "weather_outlook.csv")
-  weather_available <- file.exists(weather_path)
-  weather_message <- NULL
-  if (weather_available) {
-    weather <- read_dashboard_csv(
-      weather_path,
-      dashboard_columns$weather,
-      "weather outlook"
-    )
-    weather <- parse_dashboard_dates(weather, "date", "weather outlook")
-    weather <- parse_dashboard_numbers(
-      weather,
-      c(
-        "minimum_temperature_c", "maximum_temperature_c",
-        "precipitation_mm", "maximum_wind_kmh", "latitude", "longitude"
-      ),
-      "weather outlook"
-    )
-    required_weather_text <- c(
-      "alerts", "data_status", "fetched_at_utc", "reference_location"
-    )
-    for (column in required_weather_text) {
-      if (anyNA(weather[[column]]) || any(!nzchar(trimws(weather[[column]])))) {
-        stop(
-          sprintf("Weather outlook contains a missing value in %s.", column),
-          call. = FALSE
-        )
-      }
-    }
-    weather <- weather[order(weather$date), , drop = FALSE]
-    weather_available <- nrow(weather) > 0
-    if (!weather_available) {
-      weather_message <- paste(
-        "The weather file exists but has no forecast rows.",
-        "Run python 07_weather.py to create a fresh outlook."
-      )
-    }
-  } else {
-    weather <- empty_weather_table()
-    weather_message <- paste(
-      "No weather outlook file is available.",
-      "Run python 07_weather.py from the project root to fetch one."
-    )
-  }
-
   list(
     pig = pig,
     feed = feed,
     signal = signal,
-    forecast = forecast,
-    weather = weather,
-    weather_available = weather_available,
-    weather_message = weather_message
+    forecast = forecast
   )
 }

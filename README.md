@@ -1,4 +1,4 @@
-# Flemish Pig Price & Weather Brief
+# Flemish Pig Price Brief
 
 A weekly, automated one-page brief for Flemish pig farmers and advisers. It turns public data on pig prices and feed grain into a clear market signal and an honest price forecast.
 
@@ -8,7 +8,6 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Price-cost signal
 - [x] Forecast, backtest and forecast ranges
 - [ ] Independent check of the forecast in R
-- [x] 14-day weather outlook and alerts
 - [x] Plain-language weekly summary with source-checked figures and optional LLM wording
 - [x] Interactive R Shiny dashboard
 
@@ -70,22 +69,6 @@ The model is refitted for every forecast, using only information that was known 
 ### Forecast ranges
 
 The forecast bands use the 80th percentile of past absolute forecast errors since February 2019. Historical coverage is checked with walk-forward forecasts: each range uses only errors available when that forecast would have been made. This is a backtest target, not a guarantee of future coverage.
-
-## Weather outlook and alerts
-
-`07_weather.py` downloads a 14-day daily forecast from the [Open-Meteo forecast API](https://open-meteo.com/en/docs). It uses Ghent (51.05 N, 3.72 E) as a named reference point; this is not a forecast for all of Flanders. The outlook contains daily minimum and maximum temperature, precipitation total, and maximum 10 m wind speed.
-
-The script flags days meeting any of these simple, visible thresholds:
-
-| Measure | Informational threshold |
-|---|---|
-| Daily minimum temperature | At or below 0 C |
-| Daily precipitation total | At or above 20 mm |
-| Maximum 10 m wind speed | At or above 60 km/h |
-
-These are screening thresholds, not official severe-weather warnings. Alerts are informational only and are not veterinary or operational advice. Weather is not used by the pig-price model, and the brief does not infer a weather effect on pig prices.
-
-The script prints the compact outlook and writes `data/clean/weather_outlook.csv`; the fetched API response is archived in `data/raw/weather_YYYY-MM-DD.json`. Missing measurements are shown as unavailable and marked in the day's data status; if an alert-relevant measurement is missing, the alert assessment is explicitly incomplete. The script does not use a previous forecast as a fallback. It reports network/API errors and rejects incomplete date coverage or a response whose current-time timestamp differs from fetch time by more than six hours. Forecasts can change and are uncertain, especially toward the end of the 14-day period.
 
 ## Results
 
@@ -151,7 +134,6 @@ python 04_baseline.py
 python 05_model.py
 python 06_forecast.py
 python 08_summary.py
-python 07_weather.py
 ```
 
 Run the scripts in this order from the main project folder. Results will change as new weekly prices are published.
@@ -164,14 +146,11 @@ Run the scripts in this order from the main project folder. Results will change 
 | `04_baseline.py` | Measures the two simple forecasting rules |
 | `05_model.py` | Backtests the model against the last value |
 | `06_forecast.py` | Makes the forecast and writes horizon-specific backtest metrics |
-| `07_weather.py` | Downloads, validates and reports the 14-day Ghent weather outlook and threshold alerts |
 | `08_summary.py` | Writes `data/clean/weekly_summary.md` from the cleaned signal and forecast data |
 
-The summary needs `signal.csv` and `forecast.csv`; it does not depend on the weather script. It works without an LLM and uses a deterministic plain-language lead by default. To enable optional wording from an OpenAI-compatible chat-completions service, set `SUMMARY_API_URL` to the full chat-completions endpoint (HTTPS except for loopback) and `SUMMARY_MODEL` to the model name. Set `SUMMARY_API_KEY` in the environment when the service requires one; do not put credentials in the repository. The model receives only categorical signal/forecast descriptions, and its text is rejected if it contains numbers or date tokens. When enabled, the generated lead is labelled; every figure and date in the saved summary is formatted from validated rows in `signal.csv` and `forecast.csv`. If an enabled service fails or returns invalid text, the script exits with an error and does not write a replacement summary.
+The summary needs `signal.csv` and `forecast.csv`. It works without an LLM and uses a deterministic plain-language lead by default. To enable optional wording from an OpenAI-compatible chat-completions service, set `SUMMARY_API_URL` to the full chat-completions endpoint (HTTPS except for loopback) and `SUMMARY_MODEL` to the model name. Set `SUMMARY_API_KEY` in the environment when the service requires one; do not put credentials in the repository. The model receives only categorical signal/forecast descriptions, and its text is rejected if it contains numbers or date tokens. When enabled, the generated lead is labelled; every figure and date in the saved summary is formatted from validated rows in `signal.csv` and `forecast.csv`. If an enabled service fails or returns invalid text, the script exits with an error and does not write a replacement summary.
 
-The summary does not read or report weather data; it uses only the price-cost signal and forecast.
-
-Run the weather parser and alert tests without calling the live API:
+Run the project tests:
 
 ```bash
 python -m unittest discover -s tests
@@ -190,11 +169,11 @@ install.packages(c("shiny", "bslib", "plotly"))
 shiny::runApp(".")
 ```
 
-The sidebar lets you choose a single price series, filter historical dates, and select forecast horizons. The dashboard shows an interactive price chart, the price-grain signal against its full-history median, forecast points with their historical-error ranges, and the weather outlook and threshold flags when available. Pig and feed prices use separate units, so the app plots one series at a time rather than implying they share a scale.
+The sidebar lets you choose a single price series, filter historical dates, and select forecast horizons. The dashboard shows an interactive price chart, the price-grain signal against its full-history median, and forecast points with their historical-error ranges. Pig and feed prices use separate units, so the app plots one series at a time rather than implying they share a scale.
 
-The app reads the cleaned CSV outputs from `data/clean/`. Run the data pipeline above to rebuild the required pig-price, feed-price, signal and forecast files before launching it. `weather_outlook.csv` is optional: when absent, the app explains that no weather outlook is available and gives the command to create one; it does not reuse an older forecast. To fetch a new 14-day Ghent outlook, run `python 07_weather.py` from the repository root, then restart the app.
+The app reads the cleaned CSV outputs from `data/clean/`. Run the data pipeline above to rebuild the required pig-price, feed-price, signal and forecast files before launching it.
 
-The price series and forecast are Belgian data, not Flanders-only figures. Pig prices are EUR per 100 kg; feed wheat and barley are EUR per tonne; the price-grain signal is kg of grain per kg of pig meat. Forecast low/high values are 80th-percentile historical-error ranges, not guarantees, and recent backtest coverage is shown as context. Weather is an independent forecast for Ghent, not all of Flanders, and is not used by or presented as a cause of price changes. Threshold flags are informational screening only, not official severe-weather warnings or operational advice.
+The price series and forecast are Belgian data, not Flanders-only figures. Pig prices are EUR per 100 kg; feed wheat and barley are EUR per tonne; the price-grain signal is kg of grain per kg of pig meat. Forecast low/high values are 80th-percentile historical-error ranges, not guarantees, and recent backtest coverage is shown as context.
 
 Run the dashboard data-loader tests with base R (no Shiny packages required):
 
@@ -206,6 +185,5 @@ Rscript tests/test_dashboard_data.R
 
 - **Python** (pandas, NumPy, Matplotlib): data pipeline, signal and forecast
 - **R** (Shiny, bslib, Plotly): interactive dashboard; forecast, ggplot2 and R Markdown for the independent statistical check
-- **Open-Meteo**: public daily weather forecasts for the Ghent reference point
 
 The optional LLM can provide wording for the written brief; the dashboard runs locally with R Shiny.

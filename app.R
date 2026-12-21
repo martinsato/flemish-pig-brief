@@ -33,7 +33,7 @@ series_labels <- c(
 )
 
 ui <- page_sidebar(
-  title = "Pig market & weather brief",
+  title = "Pig market brief",
   theme = bs_theme(version = 5, bootswatch = "flatly", primary = "#176B73"),
   sidebar = sidebar(
     width = 300,
@@ -69,8 +69,7 @@ ui <- page_sidebar(
     ),
     tags$hr(),
     tags$small(
-      "Price data are Belgian national series. The weather outlook, when available, ",
-      "is a separate forecast for Ghent."
+      "Price data are Belgian national series, not Flanders-only figures."
     )
   ),
   tags$div(
@@ -81,12 +80,11 @@ ui <- page_sidebar(
     ),
     tags$p(
       class = "scope-note",
-      "Belgium-wide market data; weather is an independent Ghent reference-point forecast. ",
-      "No causal relationship between weather and prices is implied."
+      "Belgium-wide market data, not Flanders-only figures."
     )
   ),
   layout_column_wrap(
-    width = 1 / 4,
+    width = 1 / 3,
     fill = FALSE,
     fillable = FALSE,
     card(
@@ -112,14 +110,6 @@ ui <- page_sidebar(
         uiOutput("forecast_metric"),
         uiOutput("forecast_metric_date")
       )
-    ),
-    card(
-      class = "metric-card",
-      card_body(
-        tags$div(class = "metric-label", "Weather flags / incomplete days"),
-        uiOutput("weather_metric"),
-        uiOutput("weather_metric_detail")
-      )
     )
   ),
   layout_columns(
@@ -144,20 +134,14 @@ ui <- page_sidebar(
       plotlyOutput("signal_plot", height = "330px")
     )
   ),
-  layout_columns(
-    col_widths = c(6, 6),
-    fill = FALSE,
-    fillable = FALSE,
-    card(
-      card_header("Class E forecast and uncertainty"),
-      tags$p(
-        class = "chart-note",
-        "Low/high bands are 80th-percentile historical-error ranges, not guarantees. ",
-        "Coverage is backtest evidence, not a promise of future accuracy."
-      ),
-      plotlyOutput("forecast_plot", height = "330px")
+  card(
+    card_header("Class E forecast and uncertainty"),
+    tags$p(
+      class = "chart-note",
+      "Low/high bands are 80th-percentile historical-error ranges, not guarantees. ",
+      "Coverage is backtest evidence, not a promise of future accuracy."
     ),
-    uiOutput("weather_panel")
+    plotlyOutput("forecast_plot", height = "330px")
   ),
   tags$style(HTML("
     .dashboard-intro { padding: 1.15rem 1.35rem .5rem; }
@@ -169,7 +153,6 @@ ui <- page_sidebar(
     .metric-value { color: #173c4b; font-size: 1.7rem; font-weight: 700; line-height: 1.25; }
     .forecast-value { font-size: 1.35rem; }
     .metric-detail { color: #52616b; font-size: .82rem; margin-top: .25rem; }
-    .weather-unavailable { background: #fff7e6; border-left: 4px solid #d99000; padding: 1rem; border-radius: .35rem; }
   "))
 )
 
@@ -320,26 +303,6 @@ server <- function(input, output, session) {
     )
   })
 
-  output$weather_metric <- renderUI({
-    if (!dashboard_data$weather_available) {
-      return(tags$div(class = "metric-value", "Unavailable"))
-    }
-    weather <- dashboard_data$weather
-    flagged <- sum(weather$alerts != "No configured thresholds reached")
-    tags$div(class = "metric-value", paste(flagged, "of", nrow(weather), "days"))
-  })
-
-  output$weather_metric_detail <- renderUI({
-    if (!dashboard_data$weather_available) {
-      return(tags$div(class = "metric-detail", "No current outlook file"))
-    }
-    fetched_at <- dashboard_data$weather$fetched_at_utc[1]
-    tags$div(
-      class = "metric-detail",
-      paste("Informational flags; fetched", fetched_at, "UTC")
-    )
-  })
-
   output$market_plot <- renderPlotly({
     data <- market_series()
     validate(need(nrow(data) > 0, "No observations in the selected date range."))
@@ -478,81 +441,6 @@ server <- function(input, output, session) {
     )
   })
 
-  output$weather_panel <- renderUI({
-    if (!dashboard_data$weather_available) {
-      return(
-        card(
-          card_header("Weather outlook"),
-          div(
-            class = "weather-unavailable",
-            tags$strong("Weather data unavailable"),
-            tags$p(dashboard_data$weather_message),
-            tags$p(
-              "No previous forecast is substituted. Weather is not used by the price model."
-            )
-          )
-        )
-      )
-    }
-    card(
-      card_header("Ghent weather outlook"),
-      tags$p(
-        class = "chart-note",
-        "Daily temperature range (°C); Ghent is a reference point, not all of Flanders."
-      ),
-      plotlyOutput("weather_plot", height = "245px"),
-      tags$p(
-        class = "chart-note",
-        "Threshold flags are informational screening only, not official warnings or advice."
-      ),
-      tableOutput("weather_alerts")
-    )
-  })
-
-  output$weather_plot <- renderPlotly({
-    validate(need(dashboard_data$weather_available, "Weather outlook unavailable."))
-    data <- dashboard_data$weather
-    plot <- plot_ly(data, x = ~date)
-    plot <- add_ribbons(
-      plot,
-      ymin = ~minimum_temperature_c,
-      ymax = ~maximum_temperature_c,
-      name = "Daily min–max range",
-      fillcolor = "rgba(23,107,115,0.18)",
-      line = list(color = "transparent"),
-      hoverinfo = "skip"
-    )
-    plot <- add_lines(
-      plot,
-      y = ~minimum_temperature_c,
-      name = "Minimum",
-      line = list(color = "#176B73", dash = "dot")
-    )
-    plot <- add_lines(
-      plot,
-      y = ~maximum_temperature_c,
-      name = "Maximum",
-      line = list(color = "#D99000")
-    )
-    layout(
-      plot,
-      xaxis = list(title = "Date"),
-      yaxis = list(title = "Temperature (°C)"),
-      margin = list(l = 55, r = 15, b = 45, t = 15),
-      legend = list(orientation = "h", y = -0.25)
-    )
-  })
-
-  output$weather_alerts <- renderTable({
-    validate(need(dashboard_data$weather_available, ""))
-    weather <- dashboard_data$weather
-    data.frame(
-      Date = format(weather$date, "%d %b"),
-      Alert = weather$alerts,
-      Status = weather$data_status,
-      check.names = FALSE
-    )
-  }, striped = TRUE, bordered = FALSE, spacing = "s", rownames = FALSE)
 }
 
 shinyApp(ui = ui, server = server)
