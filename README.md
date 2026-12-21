@@ -7,9 +7,11 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Data download and cleaning
 - [x] Price-cost signal
 - [x] Forecast, backtest and forecast ranges
-- [ ] Independent check of the forecast in R
+- [x] Independent check of the forecast in R
 - [x] Plain-language weekly summary with source-checked figures and optional LLM wording
 - [x] Interactive R Shiny dashboard
+- [x] Automated tests and offline replay
+- [x] Weekly GitHub Actions refresh workflow (runs on the default branch when enabled)
 
 ## The problem
 
@@ -126,17 +128,37 @@ The R report adds descriptive summaries and plots of the pig and grain prices, m
 ## How to run
 
 ```bash
-pip install numpy pandas requests matplotlib
+python -m pip install -r requirements.txt
 python run_pipeline.py
 ```
 
-The runner uses the current Python interpreter, runs each script with the repository root as its working directory, and streams its output. It stops at the first failure and reports the script name and exit code. Results change as new weekly prices are published.
+The runner uses the current Python interpreter, runs each script with the repository root as its working directory, and streams its output. It stops at the first failure and reports the script name and exit code. Results change as new weekly prices are published. Python 3.12 and pinned direct dependency versions are used by CI.
+
+The requests select **all Belgian price history** using the documented `memberStateCodes` filter rather than an unsupported fixed-year parameter ([European Commission OpenAPI documentation](https://api.tech.ec.europa.eu/agrifood/v3/api-docs)). Live downloads retry temporary network failures and validate the response schema, country, units, prices and historical coverage. The Class E series must contain every weekly observation from November 2015. The wheat and barley series must each cover at least 80% of their historical weekly calendar; missing weeks are not imputed. The live pipeline warns when the latest data is more than 14 days old and stops when the latest data is older than 28 days for pig prices or 56 days for either grain series. These are conservative operational guardrails, not a guarantee of official publication timing.
+
+To reproduce the archived December 2026 results without contacting the API:
+
+```bash
+python run_pipeline.py --snapshot-date 2026-12-16
+```
+
+This replays the two checked-in raw JSON snapshots and intentionally skips the live freshness check. It rebuilds the clean outputs and charts in place, so use a separate checkout if you need to preserve newer results. CI compares the six regenerated CSV/summary files against the frozen SHA-256 manifest in `tests/replay_expected.sha256`. New data does not require changing this historical reference.
+
+### Weekly automation
+
+The [Weekly market brief workflow](.github/workflows/weekly-brief.yml) is scheduled for Friday at 09:17 UTC (10:17 CET / 11:17 CEST), after the usual Thursday cereal reference date. It can also be started manually from the repository's **Actions** tab once the workflow is on the default branch and Actions is enabled. GitHub may delay scheduled runs. Public repositories with no activity for 60 days can have schedules disabled; re-enable the workflow in Actions if necessary.
+
+Each run installs the pinned Python dependencies, runs the Python unit tests, downloads and validates the data, produces the forecast and weekly summary, and uploads a dated run artifact with the raw JSON, cleaned tables, forecast backtest and charts. Artifacts are configured to expire after 90 days. If a stage fails, no new brief is published. The workflow has read-only repository permissions: it does not commit generated files back to `main`.
+
+A separate [test workflow](.github/workflows/tests.yml) runs Python tests, reproduces the archived outputs and runs the base-R dashboard loader tests on pull requests and pushes to `main`. The independent R Markdown report and Shiny package environment still have their own manual package setup.
 
 | Script | What it does |
 |---|---|
+| `market_data.py` | Shared API ingestion, validation and atomic output helpers |
 | `01_pigs.py` | Downloads and cleans pig prices |
 | `02_feed.py` | Downloads and cleans feed grain prices |
 | `03_signal.py` | Calculates and plots the price-cost signal |
+| `forecast_model.py` | Shared Class E data loader, features and horizon-specific forecast |
 | `04_baseline.py` | Measures the two simple forecasting rules |
 | `05_model.py` | Backtests the model against the last value |
 | `06_forecast.py` | Makes the forecast and writes horizon-specific backtest metrics |

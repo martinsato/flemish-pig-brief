@@ -1,39 +1,13 @@
 import numpy as np
 import pandas as pd
 
-# ---------- 1. Same data and model as 05_model.py ----------
-pigs = pd.read_csv("data/clean/pig_prices.csv", parse_dates=["week_start"])
-y = pigs[pigs["pigClass"] == "E"].set_index("week_start")["price_eur"]
-y = y[y.index >= "2015-11-16"].asfreq("7D")
-assert y.notna().all(), "Missing weeks"
+from forecast_model import load_class_e, build_features, regression_forecast, forecast
 
+# ---------- 1. Shared data and model ----------
+y = load_class_e()
+X = build_features(y)
 TEST_WEEKS = 156   # last 3 years, used to check the ranges
 FIRST_ERROR = 168  # first week we forecast (early 2019)
-angle = 2 * np.pi * y.index.dayofyear / 365.25
-X = pd.DataFrame({
-    "const": 1.0,
-    "change_1w": y.diff(1),
-    "change_4w": y.diff(4),
-    "vs_year_avg": y - y.rolling(52).mean(),
-    "season_sin": np.sin(angle),
-    "season_cos": np.cos(angle),
-}, index=y.index)
-
-
-def regression_forecast(now, h):
-    change = y.shift(-h) - y
-    past = slice(52, now - h + 1)
-    coef, *_ = np.linalg.lstsq(
-        X.iloc[past].to_numpy(), change.iloc[past].to_numpy(), rcond=None
-    )
-    return y.iloc[now] + X.iloc[now].to_numpy() @ coef
-
-
-def forecast(now, h):
-    """Forecast h weeks ahead, using only what is known in week 'now'."""
-    if h < 4:
-        return y.iloc[now]
-    return regression_forecast(now, h)
 
 
 # ---------- 2. Forecast with an expanding-history range ----------
@@ -42,7 +16,7 @@ backtest_rows = []
 last = len(y) - 1
 test_targets = range(len(y) - TEST_WEEKS, len(y))
 for h in [1, 4, 8, 12]:
-    err = pd.Series({t: abs(y.iloc[t] - forecast(t - h, h))
+    err = pd.Series({t: abs(y.iloc[t] - forecast(y, X, t - h, h))
                      for t in range(FIRST_ERROR, len(y))})
 
     calibration = {
@@ -69,7 +43,7 @@ for h in [1, 4, 8, 12]:
             results[name]["half_width"].append(half_width)
 
     model_errors = pd.Series({
-        t: abs(y.iloc[t] - regression_forecast(t - h, h))
+        t: abs(y.iloc[t] - regression_forecast(y, X, t - h, h))
         for t in test_targets
     })
     naive_errors = pd.Series({
@@ -100,7 +74,7 @@ for h in [1, 4, 8, 12]:
     backtest_rows.append(backtest_row)
 
     width = err.quantile(0.80)
-    point = forecast(last, h)
+    point = forecast(y, X, last, h)
     rows.append({
         "week_start": (y.index[-1] + pd.Timedelta(weeks=h)).date(),
         "weeks_ahead": h,
