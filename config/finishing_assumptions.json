@@ -1,0 +1,20 @@
+{
+  "farm": {
+    "placement_live_kg": 25,
+    "sale_live_kg": 120,
+    "carcass_yield_fraction": 0.78,
+    "feed_conversion_kg_per_kg_gain": 2.8,
+    "mortality_fraction": 0.025,
+    "piglet_cost_eur_per_placed_pig": 55,
+    "feed_uplift_eur_per_t": 80,
+    "other_variable_cost_eur_per_placed_pig": 20,
+    "allocated_overhead_eur_per_placed_pig": 15
+  },
+  "simulation": {
+    "draws": 10000,
+    "seed": 20261224,
+    "pig_price_multiplier": [0.8, 1.0, 1.2],
+    "grain_price_multiplier": [0.85, 1.0, 1.25],
+    "feed_conversion_multiplier": [0.9, 1.0, 1.1]
+  }
+}

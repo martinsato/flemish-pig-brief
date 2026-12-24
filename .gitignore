@@ -15,3 +15,8 @@ site-test-output/
 dashboard-test-output/
 _site/
 _dashboard_app/
+
+# Week 5 generated economic analysis
+data/clean/farm_*.csv
+data/clean/farm_profitability.md
+data/clean/farm_profitability.png

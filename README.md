@@ -181,7 +181,7 @@ This replays the two checked-in raw JSON snapshots and intentionally skips the l
 
 ### Weekly automation
 
-The [Weekly market brief workflow](.github/workflows/weekly-brief.yml) is scheduled for Friday at 09:17 UTC (10:17 CET / 11:17 CEST), after the usual Thursday cereal reference date. It can also be started manually from the repository's **Actions** tab once the workflow is on the default branch and Actions is enabled. GitHub may delay scheduled runs. Public repositories with no activity for 60 days can have schedules disabled; re-enable the workflow in Actions if necessary.
+The [Weekly market brief workflow](.github/workflows/weekly-brief.yml) is scheduled daily at 09:17 UTC (10:17 CET / 11:17 CEST), as of Week 4. Market prices retain their own weekly quotation date. It can also be started manually from the repository's **Actions** tab once the workflow is on the default branch and Actions is enabled. GitHub may delay scheduled runs. Public repositories with no activity for 60 days can have schedules disabled; re-enable the workflow in Actions if necessary.
 
 Each run installs the pinned Python dependencies, runs the Python unit tests, downloads and validates the data, produces the forecast and weekly summary, and uploads a dated run artifact with the original XLSX files, provenance and raw JSON, cleaned tables, forecast backtest, the Week 2 companion report, tabular diagnostics, independent R check and charts. Artifacts are configured to expire after 90 days. If a stage fails, no new brief is published. The workflow has read-only repository permissions: it does not commit generated files back to `main`.
 
@@ -202,6 +202,7 @@ A separate [test workflow](.github/workflows/tests.yml) runs Python tests, repro
 | `07_reliability.py` | Builds the Week 2 companion reliability report and diagnostic tables/chart |
 | `R/check_forecast_audit.R` | Independently reconstructs and checks Python's forecast audit in base R |
 | `08_summary.py` | Writes `data/clean/weekly_summary.md` from the cleaned signal and forecast data |
+| `09_profitability.py` | Writes the Week 5 illustrative farm budget, break-even, sensitivities and scenario simulation |
 
 The summary needs `signal.csv` and `forecast.csv`. It works without an LLM and uses a deterministic plain-language lead by default. To enable optional wording from an OpenAI-compatible chat-completions service, set `SUMMARY_API_URL` to the full chat-completions endpoint (HTTPS except for loopback) and `SUMMARY_MODEL` to the model name. Set `SUMMARY_API_KEY` in the environment when the service requires one; do not put credentials in the repository. The model receives only categorical signal/forecast descriptions, and its text is rejected if it contains numbers or date tokens. When enabled, the generated lead is labelled; every figure and date in the saved summary is formatted from validated rows in `signal.csv` and `forecast.csv`. If an enabled service fails or returns invalid text, the script exits with an error and does not write a replacement summary.
 
@@ -274,3 +275,47 @@ After this PR has been reviewed and merged:
 4. Future successful daily runs automatically replace the public site with a new market/weather snapshot; no manual artifact transfer is needed. Open or refresh the browser to load the new release. Each snapshot displays its own observation and retrieval dates. Browser downloads may take a little time on first load since Shinylive loads WebAssembly R and its packages.
 
 The public application uses [Shinylive](https://posit-dev.github.io/r-shinylive/) (the same R Shiny UI and logic, running in the browser, no hosted R server or external account). The build uses an explicit public-file allowlist; raw workbooks, test fixtures, API keys, and unrelated files are not included. It verifies market consistency and current weather before export. The PR workflow uses synthetic weather solely for reproducible browser testing, separate from a real API integration check. Browser screenshots from synthetic tests are labelled as such; they are not current forecasts. GitHub Pages settings and the deployment gate must be enabled once after merge; a passing PR build is not itself a public deployment.
+
+## Week 5 — farm economics and margin risk
+
+The earlier price-to-grain signal measures relative purchasing power, not farm profitability. This separate companion analysis illustrates the economics of a purchased-piglet finishing enterprise. It uses the latest **matched** Belgian Class E carcass and feed-grain quotations, rather than combining prices from different weeks. The farm budget is entirely hypothetical until actual farm records replace the editable assumptions in [config/finishing_assumptions.json](config/finishing_assumptions.json).
+
+For the frozen 7 December 2026 market reference, Class E was €135.99/100 kg and the 50/50 wheat/barley proxy was €202.90/t. With the example inputs, the model yields:
+
+| Example result | Value |
+|---|---:|
+| Expected sale revenue / pig placed | €124.10 |
+| Variable cost / pig placed | €150.25 |
+| Contribution / pig placed | −€26.15 |
+| Margin after assumed overhead / pig placed | −€41.15 |
+| Contribution break-even carcass price | €164.64/100 kg |
+| Break-even including assumed overhead | €181.08/100 kg |
+
+**These results are conditional on illustrative farm costs, yields, feed conversion and mortality; they are not observations of Flemish farm profits.** The grain proxy plus an assumed uplift is not a complete-feed market quotation. Costs are charged for every pig placed, even those that die (a conservative simplification); revenue is adjusted for expected survival. The modeled margin after overhead is not accounting net profit. All prices are simultaneous static budget inputs rather than a forecast for the duration of a finishing cycle.
+
+- [Archived example report](docs/week5_example.md) (methods, assumptions, stress tests and simulation).
+- [Source model](farm_profitability.py) (unit-checked budget and scenario computations).
+- [Editable inputs](config/finishing_assumptions.json) (illustrative, not benchmark estimates).
+
+![Illustrative Week 5 sensitivity and scenario distribution](docs/farm_profitability.png)
+
+The seven deterministic scenarios vary pig price, grain price and feed conversion. A 5 × 5 sensitivity grid isolates price shocks. The seeded Monte Carlo experiment draws independent triangular multipliers using configurable bounds and modes; the resulting fraction below break-even and percentiles are conditional on these analyst-chosen distributions, not empirical or forecast probabilities. Mortality, piglet cost and other overhead are fixed in the simulation but editable in the configuration.
+
+Run only the economic analysis using the latest cleaned signal:
+
+```bash
+python 09_profitability.py
+```
+
+For offline reproduction, run `python run_pipeline.py --snapshot-date 2026-12-16` first. The regular automated refresh also executes this stage and packages the assumptions and these outputs alongside the earlier market brief:
+
+| File in `data/clean/` | Purpose |
+|---|---|
+| `farm_profitability.csv` | Baseline budget, contribution and two break-even prices |
+| `farm_stress_scenarios.csv` | Seven shocks with full budgets |
+| `farm_sensitivity.csv` | 25 price-pair scenarios |
+| `farm_risk_simulation.csv` | Seed, draw counts, mean, percentiles and fraction below zero |
+| `farm_profitability.md` | Readable methods, market reference date, inputs and results |
+| `farm_profitability.png` | Margin sensitivity heatmap and conditional simulation distribution |
+
+To experiment without modifying the project defaults, copy the JSON to a separate file, adjust the inputs, and run `python 09_profitability.py --assumptions my_farm.json --out my_scenarios`. No farm records are required in GitHub; keep confidential farm inputs outside the public repository. All generated tables identify the reference week and latest pig week. The CI replay checks five economic table/report hashes and the archived report against the frozen inputs; the existing six forecast/source/summary hashes remain unchanged. Week 5 does not change the R Shiny dashboard, its public data allowlist or its deployment settings.
