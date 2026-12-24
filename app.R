@@ -180,7 +180,7 @@ server <- function(input, output, session) {
   })
   series_plot <- function(d, label, unit) {
     validate(need(nrow(d)>0 && any(is.finite(d$value)),"No observed prices in this range."))
-    p <- plot_ly(d,x=~week_start,y=~value,type="scatter",mode="lines",
+    p <- plot_ly(x=d$week_start,y=d$value,type="scatter",mode="lines",
       name=label,line=list(color=green,width=2.5),connectgaps=FALSE,
       hovertemplate=paste0("%{x|%d %b %Y}<br>%{y:.2f} ",unit,"<extra></extra>"))
     plot_style(p,"Week starting",unit,FALSE)
@@ -192,7 +192,7 @@ server <- function(input, output, session) {
   output$overview_signal <- renderPlotly({
     d <- tail(data()$signal,52); r <- data()$reference
     validate(need(!is.null(r) && any(is.finite(d$signal)),"No complete signal in recent weeks."))
-    p <- plot_ly(d,x=~week_start,y=~signal,type="scatter",mode="lines",
+    p <- plot_ly(x=d$week_start,y=d$signal,type="scatter",mode="lines",
                  line=list(color=green,width=2.5),name="Observed ratio",connectgaps=FALSE,
                  hovertemplate="%{x|%d %b %Y}<br>%{y:.2f} kg/kg<extra></extra>")
     p <- add_lines(p,x=range(d$week_start),y=rep(r$median,2),name="Historical median",
@@ -270,8 +270,8 @@ server <- function(input, output, session) {
     f$hover <- paste0(f$weeks_ahead," weeks<br>",week_label(f$week_start),
       "<br>Point €",sprintf("%.2f",f$forecast),"<br>Range €",sprintf("%.2f",f$low),
       "–€",sprintf("%.2f",f$high),"<br>Recent coverage ",sprintf("%.1f%%",f[["inside_last_year_%"]]))
-    p <- plot_ly(f,x=~weeks_ahead,y=~forecast,type="scatter",mode="markers",
-      marker=list(color=f$color,size=11),text=~hover,hoverinfo="text",name="Point estimate",
+    p <- plot_ly(x=f$weeks_ahead,y=f$forecast,type="scatter",mode="markers",
+      marker=list(color=f$color,size=11),text=f$hover,hoverinfo="text",name="Point estimate",
       error_y=list(type="data",symmetric=FALSE,array=f$high-f$forecast,
                    arrayminus=f$forecast-f$low,visible=TRUE,color="#75A591",thickness=2,width=7))
     p <- plot_style(p,"Weeks ahead","EUR/100 kg",FALSE)
@@ -287,7 +287,7 @@ server <- function(input, output, session) {
     a <- a[order(a$mae_eur_100kg,decreasing=TRUE),]
     a$label <- unname(dashboard_models[a$model])
     a$color <- ifelse(a$model=="production",green,"#B9C9C0")
-    p <- plot_ly(a,x=~mae_eur_100kg,y=~factor(label,levels=label),type="bar",orientation="h",
+    p <- plot_ly(x=a$mae_eur_100kg,y=factor(a$label,levels=a$label),type="bar",orientation="h",
                  marker=list(color=a$color),hovertemplate="%{y}<br>MAE €%{x:.2f}<extra></extra>")
     p <- plot_style(p,"MAE (EUR/100 kg)",NULL,FALSE)
     plotly::layout(p,margin=list(l=150,r=18,b=55,t=15),yaxis=list(automargin=TRUE))
@@ -300,9 +300,9 @@ server <- function(input, output, session) {
     p <- plot_ly()
     for (name in c("expanding_80","expanding_90")) {
       v <- i[i$calibration==name,]; col <- if (name=="expanding_80") green else gold
-      p <- add_lines(p,data=v,x=~weeks_ahead,y=~coverage_pct,name=dashboard_calibrations[[name]],
+      p <- add_lines(p,x=v$weeks_ahead,y=v$coverage_pct,name=dashboard_calibrations[[name]],
         line=list(color=col,width=2.5),inherit=FALSE,hovertemplate="%{x} weeks<br>%{y:.1f}%<extra></extra>")
-      p <- add_markers(p,data=v,x=~weeks_ahead,y=~coverage_pct,marker=list(color=col,size=7),
+      p <- add_markers(p,x=v$weeks_ahead,y=v$coverage_pct,marker=list(color=col,size=7),
         name=dashboard_calibrations[[name]],showlegend=FALSE,inherit=FALSE,hovertemplate="%{y:.1f}%<extra></extra>")
       p <- add_lines(p,x=c(1,12),y=rep(v$target_pct[1],2),line=list(color=col,dash="dash"),
                      inherit=FALSE,showlegend=FALSE,hoverinfo="skip")

@@ -56,10 +56,36 @@ def main():
             browser = pw.chromium.launch(headless=True,args=["--no-sandbox"],**kwargs)
             page = browser.new_page(viewport={"width":1440,"height":940},device_scale_factor=1,accept_downloads=True)
             errors = []
+            console = []
             page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("console", lambda msg: console.append({"type":msg.type,"text":msg.text}))
+            def chart(selector, timeout=30000):
+                try:
+                    page.locator(selector).wait_for(state="visible",timeout=timeout)
+                    page.wait_for_function(
+                        """selector => {
+                            const el = document.querySelector(selector);
+                            return el && el._fullLayout && el._fullLayout.width > 0 &&
+                                el._fullLayout.height > 0 && el._fullData?.length > 0 &&
+                                el.querySelector('.main-svg')?.getBoundingClientRect().height > 0;
+                        }""",arg=selector,timeout=timeout)
+                except Exception:
+                    page.screenshot(path=str(OUT/"failure.png"),full_page=True)
+                    detail = page.evaluate("""() => [...document.querySelectorAll('.plotly')].map(e => ({
+                        id:e.id, className:e.className, height:e.getBoundingClientRect().height,
+                        width:e.getBoundingClientRect().width, display:getComputedStyle(e).display,
+                        layout:e._fullLayout ? {width:e._fullLayout.width,height:e._fullLayout.height}:null,
+                        traces:e._fullData?.length, markup:e.outerHTML.slice(0,600)
+                    }))""")
+                    (OUT/"browser-diagnostics.json").write_text(json.dumps({
+                        "charts":detail,"errors":errors,"console":console
+                    },indent=2))
+                    print(json.dumps({"charts":detail,"errors":errors,"console":console[-20:]},indent=2))
+                    raise
             page.goto(url, wait_until="domcontentloaded")
             expect(page.locator("#overview_metrics")).to_contain_text(f"€{float(pig['price_eur']):.2f}",timeout=45000)
-            expect(page.locator("#overview_signal .plot-container")).to_be_visible(timeout=45000)
+            chart("#overview_signal",45000)
+            chart("#overview_pig",45000)
             expect(page.locator("#overview_forecasts")).to_contain_text("Published range")
             page.screenshot(path=str(OUT/"01-overview-desktop.png"),full_page=True)
 
@@ -70,7 +96,7 @@ def main():
             page.locator("#series").select_option("wheat")
             expect(page.locator("#explorer_summary")).to_contain_text("Feed wheat",timeout=20000)
             page.locator("#price_latest_year").click()
-            expect(page.locator("#explorer_plot .plot-container")).to_be_visible(timeout=15000)
+            chart("#explorer_plot")
             with page.expect_download() as dl:
                 page.locator("#download_prices").click()
             with open(dl.value.path(),encoding="utf-8") as data_file:
@@ -85,14 +111,16 @@ def main():
             expect(page.locator("#interval_table")).to_contain_text("Exploratory 90%",timeout=20000)
             page.locator("#period").select_option("last_156_weeks")
             expect(page.locator("#forecast_details")).to_contain_text("Latest 156 weeks")
-            expect(page.locator("#coverage_plot .plot-container")).to_be_visible(timeout=20000)
+            chart("#coverage_plot")
+            chart("#forecast_plot")
+            chart("#accuracy_plot")
             page.screenshot(path=str(OUT/"03-forecast-reliability.png"),full_page=True)
 
             tab("Risk lab")
             page.locator("#adverse").click()
             expect(page.locator("#risk_ratio")).to_contain_text(f"{float(adverse['signal_kg_grain_per_kg_pig']):.2f}",timeout=20000)
             expect(page.locator("#risk_change")).to_contain_text("-18.2%")
-            expect(page.locator("#risk_plot .plot-container")).to_be_visible(timeout=20000)
+            chart("#risk_plot")
             page.screenshot(path=str(OUT/"04-risk-lab.png"),full_page=True)
             with page.expect_download() as dl:
                 page.locator("#download_scenario").click()
