@@ -15,6 +15,7 @@ SCRIPTS = (
     "06_forecast.py",
     "07_reliability.py",
     "08_summary.py",
+    "09_profitability.py",
 )
 
 

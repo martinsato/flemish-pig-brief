@@ -29,6 +29,10 @@ jobs:
         run: python run_pipeline.py --snapshot-date 2026-12-16
       - name: Check forecasts and backtest reproduce the archived results
         run: sha256sum --check tests/replay_expected.sha256
+      - name: Check Week 5 scenario replay and archived report
+        run: |
+          sha256sum --check tests/farm_replay_expected.sha256
+          cmp docs/week5_example.md data/clean/farm_profitability.md
 
   r:
     runs-on: ubuntu-latest

@@ -62,6 +62,13 @@ jobs:
             data/clean/forecast_reliability.png
             data/clean/forecast_r_validation.csv
             data/clean/weather_forecast.csv
+            data/clean/farm_profitability.csv
+            data/clean/farm_stress_scenarios.csv
+            data/clean/farm_sensitivity.csv
+            data/clean/farm_risk_simulation.csv
+            data/clean/farm_profitability.md
+            data/clean/farm_profitability.png
+            config/finishing_assumptions.json
             pig_price.png
             signal.png
 
