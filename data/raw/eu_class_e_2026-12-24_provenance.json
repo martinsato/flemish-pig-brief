@@ -1,0 +1,9 @@
+{
+  "source_url": "https://agriculture.ec.europa.eu/document/download/8ecf65ae-208f-4630-8958-05bf13f09575_en?filename=pig-weekly-prices-eu_en.xlsx",
+  "sheet": "Class E Prices",
+  "unit": "EUR/100 kg carcass",
+  "publication_date": "2026-12-23",
+  "retrieved_on": "2026-12-24",
+  "workbook_sha256": "2834c42b9ddeaf986732a27796c1d347c632a07a6275eec2715a8910c5972330",
+  "panel_csv_sha256": "abb770baf1ccf6f4504072fff7102ec6fb41e891c9d29482eb1c1ef556288155"
+}

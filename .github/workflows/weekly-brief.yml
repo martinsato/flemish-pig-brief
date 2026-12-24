@@ -35,6 +35,8 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
       - name: Independently reproduce forecast and calibration in R
         run: Rscript R/check_forecast_audit.R
+      - name: Independently reproduce EU market statistics in R
+        run: Rscript R/check_eu_markets.R
       - name: Retrieve and validate 14-day weather outlook
         id: weather
         continue-on-error: true
@@ -69,6 +71,14 @@ jobs:
             data/clean/farm_profitability.md
             data/clean/farm_profitability.png
             config/finishing_assumptions.json
+            data/clean/eu_class_e_prices.csv
+            data/clean/eu_class_e_provenance.json
+            data/clean/eu_market_statistics.csv
+            data/clean/eu_market_correlations.csv
+            data/clean/eu_belgium_spread.csv
+            data/clean/eu_market_comparison.md
+            data/clean/eu_market_comparison.png
+            data/clean/eu_r_validation.csv
             pig_price.png
             signal.png
 
