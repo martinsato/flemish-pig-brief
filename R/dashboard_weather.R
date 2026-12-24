@@ -22,7 +22,7 @@ load_dashboard_weather <- function(root=".", now=Sys.time()) {
     require_condition(setequal(d$location,names(weather_locations)) && nrow(d)==42 &&
       !anyDuplicated(paste(d$location,d$date)) &&
       all(vapply(names(weather_locations),function(k)
-        identical(sort(d$date[d$location==k]),target),logical(1))),
+        { days <- sort(d$date[d$location==k]); length(days)==length(target) && all(days==target) },logical(1))),
       "Incomplete weather location/date grid")
     require_condition(all(d$min_c >= -60 & d$max_c <= 60 & d$min_c <= d$max_c &
       d$rain_mm >= 0 & d$rain_mm <= 500 & d$gust_kmh >= 0 & d$gust_kmh <= 300),

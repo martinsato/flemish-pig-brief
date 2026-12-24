@@ -11,6 +11,7 @@ d$retrieved_utc <- "2026-12-24T23:30:00Z"
 d$min_c <- -1;d$max_c <- 8;d$rain_mm <- 3;d$gust_kmh <- 31
 write.csv(d,path,row.names=FALSE)
 w <- load_dashboard_weather(root,now)
+if(is.null(w$rows)) stop(w$message)
 stopifnot(nrow(w$rows)==42,nrow(active_weather(w,now)$rows)==42,
           is.null(active_weather(w,now+37*3600)$rows),
           all(weather_flags(w$rows)=="Frost"))

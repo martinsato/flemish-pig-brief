@@ -158,7 +158,7 @@ jobs:
         run: python weather.py
       - name: Independently check all 42 live weather rows
         run: |
-          Rscript -e 'source("R/dashboard_data.R"); source("R/dashboard_intelligence.R"); source("R/dashboard_weather.R"); w<-active_weather(load_dashboard_weather()); stopifnot(!is.null(w$rows),nrow(w$rows)==42); print(head(w$rows))'
+          Rscript -e 'source("R/dashboard_data.R"); source("R/dashboard_intelligence.R"); source("R/dashboard_weather.R"); w<-active_weather(load_dashboard_weather()); if(is.null(w$rows)) stop(w$message); stopifnot(nrow(w$rows)==42); print(head(w$rows))'
       - name: Upload validated live weather
         uses: actions/upload-artifact@v4
         with:
