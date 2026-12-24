@@ -2,8 +2,9 @@ name: Weekly market brief
 
 on:
   schedule:
-    # Friday 09:17 UTC (10:17 CET / 11:17 CEST).
-    - cron: '17 9 * * 5'
+    # Daily at 09:17 UTC; prices retain their own weekly quotation date,
+    # weather has a daily refresh and an explicit 36-hour expiry.
+    - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,10 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
       - name: Independently reproduce forecast and calibration in R
         run: Rscript R/check_forecast_audit.R
+      - name: Retrieve and validate 14-day weather outlook
+        id: weather
+        continue-on-error: true
+        run: python weather.py
       - name: Publish completed weekly brief
         uses: actions/upload-artifact@v4
         with:
@@ -56,5 +61,56 @@ jobs:
             data/clean/forecast_reliability.md
             data/clean/forecast_reliability.png
             data/clean/forecast_r_validation.csv
+            data/clean/weather_forecast.csv
             pig_price.png
             signal.png
+
+      - name: Confirm weather was refreshed
+        if: steps.weather.outcome != 'success'
+        run: |
+          echo "::error::Weather refresh failed; verified market artifact is retained but no new public site is published."
+          exit 1
+
+  build-site:
+    name: Build validated public dashboard
+    needs: refresh
+    if: github.ref == 'refs/heads/main' && vars.PUBLISH_DASHBOARD == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: market-brief-${{ github.run_id }}
+          path: .
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install export tools and app libraries
+        run: |
+          Rscript -e 'install.packages(c("shiny","bslib","plotly","shinylive"), Ncpus=2L); stopifnot(all(vapply(c("shiny","bslib","plotly","shinylive"), requireNamespace, logical(1), quietly=TRUE)))'
+      - name: Stage only public runtime data and export
+        run: |
+          python scripts/stage_dashboard.py _dashboard_app
+          Rscript scripts/build_dashboard_site.R _dashboard_app _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy-site:
+    name: Deploy validated dashboard to GitHub Pages
+    needs: build-site
+    if: github.ref == 'refs/heads/main' && vars.PUBLISH_DASHBOARD == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

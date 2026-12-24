@@ -217,12 +217,13 @@ Raw workbooks, normalized JSON and provenance are saved with their date in `data
 
 ## Week 3 — interactive market intelligence dashboard
 
-The Shiny app has a responsive, custom agricultural theme and five views:
+The Shiny app introduced a responsive, custom agricultural theme in Week 3. Week 4 adds the regional weather view and automated publication:
 
 - **Overview:** independently dated Class E, wheat, barley and complete price-grain cards, recent trends, forecast ranges and historically benchmarked purchasing power.
 - **Price explorer:** filter by series and quotation week, examine recent movement, export the selected observations without mixing price units.
 - **Forecast & reliability:** 1/4/8/12-week point forecasts with historical-error bars, model comparison, latest 52/156 target-week controls, MAE/RMSE/bias/skill, and interval coverage, directional misses, width and scores. The published forecast rule is unchanged.
 - **Risk lab:** simulate independent pig and grain price shocks from -30% to +30%, reset or apply adverse/favorable presets, see the result and download the scenario. It uses the latest complete same-week reference, not a combination of different reporting dates.
+- **Weather outlook:** validated 14-day daily forecasts for Roeselare, Ghent and Turnhout, temperature and precipitation charts, wind gusts, illustrative planning flags and CSV export.
 - **Data & downloads:** observation dates, missingness, source links, in-memory CSV/report exports, and explicit local snapshot reload.
 
 Launch from the repository root in R:
@@ -240,8 +241,36 @@ python run_pipeline.py
 Rscript R/check_forecast_audit.R
 ```
 
-Alternatively, unpack the latest successful `market-brief-...` GitHub Actions artifact at the repository root (replace the generated `data/clean/` files together). Choose **Data & downloads → Reload local snapshot**. The app checks same-snapshot pig, feed, signal and forecast consistency; a mismatched base refresh is rejected and an already loaded session retains the old valid data. Missing, stale or inconsistent Week 2 metrics are explicitly unavailable, rather than combined with newer prices. The application does not fetch the Commission reports directly, and publishing a weekly GitHub artifact does not automatically sync a deployed Shiny app. No weather forecast is fabricated or displayed: a live, validated weather data output has not been merged into the weekly pipeline.
+Alternatively, unpack the latest successful `market-brief-...` GitHub Actions artifact at the repository root (replace the generated `data/clean/` files together). Choose **Data & downloads → Reload local snapshot**. The app checks same-snapshot pig, feed, signal and forecast consistency; a mismatched base refresh is rejected and an already loaded session retains the old valid data. Missing, stale or inconsistent Week 2 metrics are explicitly unavailable, rather than combined with newer prices. The application does not fetch Commission reports directly. Week 4 adds the scheduled weather retrieval and an opt-in automatic GitHub Pages deployment, described below. An archived local market snapshot does not contain a current weather forecast.
 
-Browser CI starts the actual Shiny application in headless Chromium and tests the desktop/mobile layout, all five views, price series and filters, horizon/period selectors, scenario presets, reset, reload and downloads. It uploads screenshots and server logs in a `shiny-ui-preview-...` artifact. Base-R tests additionally reject mismatched snapshots and stale diagnostics, and validate scenario calculations.
+Browser CI starts the actual Shiny application in headless Chromium and tests the desktop/mobile layout, all six views, price series and filters, horizon/period selectors, scenario presets, reset, reload and downloads. It uploads screenshots and server logs in a `shiny-ui-preview-...` artifact. Base-R tests additionally reject mismatched snapshots and stale diagnostics, and validate scenario calculations.
 
-**Interpretation:** Belgian national market observations, not Flanders-only farm receipts. The 50/50 grain purchasing-power measure is illustrative, not a complete cost or margin model. Historical forecast-error ranges are not guaranteed outcomes, and market shocks are sensitivity analysis, not forecasts or probabilities. This branch builds and tests the local application; hosting the app publicly requires a separate deployment configuration.
+**Interpretation:** Belgian national market observations, not Flanders-only farm receipts. The 50/50 grain purchasing-power measure is illustrative, not a complete cost or margin model. Historical forecast-error ranges are not guaranteed outcomes, and market shocks are sensitivity analysis, not forecasts or probabilities. This branch builds and tests the local application; Week 4 includes an opt-in public deployment configuration.
+
+
+## Week 4 — weather intelligence and automated public dashboard
+
+The existing market and independent R audit pipeline remains the source of truth. **Weekly market brief** is now scheduled daily at 09:17 UTC (10:17 CET / 11:17 CEST) because weather is time-sensitive; price quotations retain their actual weekly dates. Run it manually any time under Actions. The whole verified market bundle is uploaded before the optional public deployment. A weather outage fails the combined refresh and retains the verified market artifact; a failed refresh or build does not replace the previously deployed site.
+
+### Weather data and interpretation
+
+`python weather.py` retrieves three representative locations (Roeselare, Ghent and Turnhout) from the [Open-Meteo Forecast API](https://open-meteo.com/en/docs), using Europe/Brussels local dates and metric daily minimum/maximum air temperature, precipitation total and maximum wind gust. All 42 rows must have the expected location grid, units, day sequence and finite plausible values before the CSV is atomically replaced. R checks the file independently. The app removes elapsed dates and hides all values after 36 hours or if validation fails. It never uses synthetic or old forecasts as current weather. Local usage:
+
+```bash
+python run_pipeline.py
+Rscript R/check_forecast_audit.R
+python weather.py
+```
+
+Open-Meteo data are [CC BY 4.0](https://open-meteo.com/en/license); data are normalized to CSV and planning flags added. The free API is for this non-commercial portfolio demonstration; commercial API use requires the appropriate plan or other licensed acquisition. The app's illustrative thresholds (28°C daily high, 0°C daily low, 15 mm daily precipitation, 60 km/h gusts) are **not official warnings, animal-health or operating thresholds**. See [RMI Belgium](https://www.meteo.be/en/) for official warnings. Weather is not used as a predictor of pig prices. Forecast uncertainty grows with lead time. No farm-level inference is made from the three locations.
+
+### One-time public deployment (GitHub Pages, no credentials required)
+
+After this PR has been reviewed and merged:
+
+1. Under repository **Settings → Pages**, choose **GitHub Actions** as the source.
+2. Under **Settings → Secrets and variables → Actions → Variables**, add repository variable `PUBLISH_DASHBOARD` with value `true`. Only the main branch can publish; the gate prevents an unconfigured repository from trying to deploy daily.
+3. Under **Actions → Weekly market brief → Run workflow**, select branch `main`. Check the refresh, build-site and deploy-site jobs. The deploy job provides the actual published URL (normally `https://martinsato.github.io/flemish-pig-brief/`); do not advertise it until the deployment succeeds. GitHub Pages uses the `github-pages` environment; restrict that environment to the default branch if prompted.
+4. Future successful daily runs automatically replace the public site with a new market/weather snapshot; no manual artifact transfer is needed. Open or refresh the browser to load the new release. Each snapshot displays its own observation and retrieval dates. Browser downloads may take a little time on first load since Shinylive loads WebAssembly R and its packages.
+
+The public application uses [Shinylive](https://posit-dev.github.io/r-shinylive/) (the same R Shiny UI and logic, running in the browser, no hosted R server or external account). The build uses an explicit public-file allowlist; raw workbooks, test fixtures, API keys, and unrelated files are not included. It verifies market consistency and current weather before export. The PR workflow uses synthetic weather solely for reproducible browser testing, separate from a real API integration check. Browser screenshots from synthetic tests are labelled as such; they are not current forecasts. GitHub Pages settings and the deployment gate must be enabled once after merge; a passing PR build is not itself a public deployment.
