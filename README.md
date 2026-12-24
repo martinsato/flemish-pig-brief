@@ -393,6 +393,25 @@ This statistical research companion uses the validated Belgian weekly Class E ca
 
 Methods references: [CRAN urca](https://cran.r-project.org/package=urca), [R stats ARIMA documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/arima.html), [ADF](https://search.r-project.org/CRAN/refmans/urca/html/ur.df.html), [KPSS](https://search.r-project.org/CRAN/refmans/urca/html/ur.kpss.html), and [Zivot–Andrews](https://search.r-project.org/CRAN/refmans/urca/html/ur.za.html). R and the package version are recorded in the report and session information. The code requires `urca` 1.3-4; a package update requires explicit re-validation.
 
+### Verified archived results (prices through 7 December 2026)
+
+The frozen sample contains **578 weeks**. The first 458 observations (through 19 August 2024) are used for development diagnostics; selection and testing use later expanding-window origins.
+
+- ADF at 4 and 12 lags did not reject a unit root in log prices; level KPSS rejected stationarity at both bandwidths. ADF rejected the unit-root null for first log differences, and KPSS did not reject level stationarity. Together the results support first differencing under the tested specifications, not proof of an exact data-generating process.
+- The one-break Zivot–Andrews test located a potential date of 14 February 2022 (statistic −4.0689 versus 5% critical value −5.0800). It did **not** reject the unit-root null: the candidate cannot be reported as a confirmed break or attributed causally to an event.
+- All 624 dated forecasts succeeded. Validation MAE selected the following methods. The reported test scores are later held-out observations; negative skill indicates underperformance compared with last value.
+
+| Horizon | Validation-selected model | Held-out MAE (EUR/100 kg) | Last-value MAE | Skill vs last value |
+|---:|---|---:|---:|---:|
+| 1 week | ARIMA(1,1,0) | 3.03 | 2.83 | −7.14% |
+| 4 weeks | SARIMA(1,1,0)(1,0,0)[52] | 9.23 | 9.72 | +5.09% |
+| 8 weeks | Existing production | 14.17 | 15.86 | +10.62% |
+| 12 weeks | Existing production | 14.07 | 15.73 | +10.52% |
+
+The more complex models do not improve every horizon. With only 13 origins per phase, these differences are descriptive, not statistically significant performance claims. The existing operational forecasting rule stays unchanged.
+
+[Full verified archived report](docs/week7_example.md) | [GitHub Actions R research evidence](https://github.com/martinsato/flemish-pig-brief/actions/runs/51637939041) (all CSVs and charts in the downloadable artifact; reproduce using the commands below).
+
 ### Reproduce the frozen Belgian example
 
 ```bash
