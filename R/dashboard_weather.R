@@ -34,7 +34,7 @@ load_dashboard_weather <- function(root=".", now=Sys.time()) {
 
 active_weather <- function(weather, now=Sys.time()) {
   if(is.null(weather$rows)) return(weather)
-  if(weather_age_hours(weather$rows,now)>36 || weather_age_hours(weather$rows,now)<-0.1)
+  if(weather_age_hours(weather$rows,now)>36 || weather_age_hours(weather$rows,now) < -0.1)
     return(list(rows=NULL,message="Weather snapshot expired (36-hour freshness limit). Forecast values hidden until the next successful refresh."))
   today <- as.Date(format(now,"%Y-%m-%d",tz="Europe/Brussels"))
   weather$rows <- weather$rows[weather$rows$date>=today, ,drop=FALSE]
