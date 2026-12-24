@@ -46,6 +46,8 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           MPLBACKEND=Agg python run_pipeline.py --snapshot-date 2026-12-16
+      - name: Dashboard snapshot and scenario checks
+        run: Rscript tests/test_dashboard_intelligence.R
       - name: Independently reproduce forecast and calibration in R
         run: Rscript R/check_forecast_audit.R
       - name: Confirm independent R check detects tampering
@@ -67,3 +69,38 @@ jobs:
           fi
           cat "$tmp/check.log"
           grep -q 'forecast_audit_rows.csv:production: maximum difference' "$tmp/check.log"
+
+
+  dashboard:
+    name: Shiny browser and responsive layout
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install Shiny application packages
+        run: |
+          Rscript -e 'install.packages(c("shiny","bslib","plotly"), Ncpus=2L); stopifnot(all(vapply(c("shiny","bslib","plotly"), requireNamespace, logical(1), quietly=TRUE)))'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test driver
+        run: |
+          python -m pip install playwright==1.51.0
+          if ! command -v google-chrome && ! command -v chromium && ! command -v chromium-browser; then
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Validate committed example and run Shiny browser
+        run: |
+          Rscript tests/test_dashboard_intelligence.R
+          python tests/dashboard_browser_smoke.py
+      - name: Upload browser screenshots and test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiny-ui-preview-${{ github.run_id }}
+          path: dashboard-test-output/
+          if-no-files-found: warn
+          retention-days: 30
