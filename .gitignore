@@ -26,3 +26,9 @@ data/clean/eu_*.csv
 data/clean/eu_*.md
 data/clean/eu_*.json
 data/clean/eu_*.png
+
+# Week 7 research outputs (generated per vintage)
+data/clean/ts_*.csv
+data/clean/ts_*.png
+data/clean/ts_*.md
+data/clean/ts_session.txt

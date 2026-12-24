@@ -15,6 +15,7 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Week 2 rolling-origin forecast reliability audit, base-R cross-check and illustrative market sensitivity scenarios
 - [x] Week 5 illustrative farm profitability and sensitivity analysis
 - [x] Week 6 comparative European market statistics and independent R cross-check
+- [x] Week 7 advanced R time series research and independent out-of-sample score verification
 
 ## The problem
 
@@ -376,3 +377,42 @@ For a live refresh, `python run_pipeline.py` calls Week 6 after the existing Bel
 | `eu_r_validation.csv` | Independent R verification result |
 
 The regular refresh packages these outputs in its downloadable artifact. The frozen EU replay has its own checksum manifest, independent of the existing Belgian forecast and profitability manifests. No Shiny files or deployment settings change in Week 6.
+
+## Week 7 — advanced time series analysis in R
+
+This statistical research companion uses the validated Belgian weekly Class E carcass-price series from 16 November 2015 onward. It complements (does not replace) the Week 2 production forecast, existing forecast intervals, or Shiny interface. The purpose is to learn and apply formal time-series methodology to agricultural market data; no claim of causal market effects or universal forecasting superiority is made.
+
+### Research design and methods
+
+- **Development sample:** log prices and first log differences, robust STL decomposition with an approximate 52-week annual period, ACF and PACF through lag 60, ADF and KPSS tests with an intercept and fixed lag/bandwidth sensitivity (4 and 12), and the Zivot–Andrews one-break unit-root test allowing an intercept and trend break (four lagged differences). ADF tests the unit-root null; KPSS tests the level-stationarity null. Do not equate non-rejection with proof. The candidate break date is not a causal explanation.
+- **Validation:** 13 expanding-window forecast origins, spaced four weeks apart, with identical 1-, 4-, 8- and 12-week horizons per model. The six predeclared candidates are last value, seasonal naive (52 weeks), the existing production benchmark, ARIMA(1,1,0), ARIMA(0,1,1), and SARIMA(1,1,0)(1,0,0)[52].
+- **Test:** a separate later set of 13 origins with all validation target values observable at the first test origin. Models are re-estimated on each available prefix. The model with the lowest **validation MAE** per horizon is selected (ties broken by predeclared model order); its later test errors are reported without reselecting using those outcomes. Compare MAE, RMSE, signed bias and percentage MAE skill relative to last value. Incomplete model scores are unavailable, not computed from a favorable subset. Forecast origins/targets overlap across horizons, so sample sizes are limited and a lower error does not establish statistically significant superiority.
+- **Forecast scale:** ARIMA-family models are fit by conditional sum of squares (CSS) on log prices using R's `stats::arima`; exponentiated forecasts are median-scale points, not bias-adjusted means. The models are compared using out-of-sample EUR error, not AIC across transformations or estimators. The seasonal period approximates a year; ISO years may contain 53 weeks.
+- **Post-evaluation diagnostics:** full-sample refit, model coefficients, log innovations after a common 53-week initialization burn-in, and adjusted Ljung–Box tests at lag 26. The latest forecasts refit the validation-selected candidates without changing earlier scores. The existing operational point forecast and uncertainty intervals remain unchanged.
+- **Independent verification:** Python checks the full dated forecast grid, observed actuals, exact training prefixes, agreement of three benchmarks with the existing Week 2 audit, metric calculation, validation-only model selection, development decomposition and test decisions. R unit tests cover date/units validation, validation-only selection, tie handling, and prefix isolation.
+
+Methods references: [CRAN urca](https://cran.r-project.org/package=urca), [R stats ARIMA documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/arima.html), [ADF](https://search.r-project.org/CRAN/refmans/urca/html/ur.df.html), [KPSS](https://search.r-project.org/CRAN/refmans/urca/html/ur.kpss.html), and [Zivot–Andrews](https://search.r-project.org/CRAN/refmans/urca/html/ur.za.html). R and the package version are recorded in the report and session information. The code requires `urca` 1.3-4; a package update requires explicit re-validation.
+
+### Reproduce the frozen Belgian example
+
+```bash
+python run_pipeline.py --snapshot-date 2026-12-16
+Rscript scripts/install_time_series_packages.R
+Rscript tests/test_time_series.R
+Rscript scripts/time_series_analysis.R
+python scripts/check_ts_analysis.py
+```
+
+The Python pipeline still produces the original six forecast/data hashes and five profitability hashes; the independent Week 6 EU replay remains separate. For live analysis use `python run_pipeline.py` instead of the archived replay, then the R research and verification commands. The automated weekly refresh runs these stages after the existing independent R checks (the refresh timeout is increased to 25 minutes for computing the research models). The Week 7 PR workflow runs the R study on the frozen Belgian data and uploads all outputs as an Actions artifact.
+
+| Output in `data/clean/` | Purpose |
+|---|---|
+| `ts_stationarity.csv`, `ts_break_test.csv` | Development-sample ADF, KPSS and one-break unit-root results |
+| `ts_decomposition.csv`, `ts_acf_pacf.csv` | STL components and dependence diagnostics |
+| `ts_backtest.csv`, `ts_accuracy.csv` | All chronological validation/test predictions, statuses and scores |
+| `ts_selected.csv`, `ts_latest.csv` | Validation-selected model per horizon and latest research point forecasts |
+| `ts_coefficients.csv`, `ts_innovations.csv`, `ts_residual_diagnostics.csv` | Full-sample ARIMA-family fits and residual checks |
+| `ts_analysis.md`, `ts_development.png`, `ts_forecasts.png` | Readable research report and diagnostic comparison charts |
+| `ts_session.txt`, `ts_validation.csv` | R environment and independent verification evidence |
+
+All fits and outcomes are data-vintage-specific. Real-time historical revisions are not reconstructed: the expanding-window evaluation uses the **frozen vintage** and avoids model look-ahead, but is not a true archived-vintages backtest. The price series is national, and the companion analysis does not measure farm-level prices, produce trading advice, or establish economic causal relationships. No new predictors are fetched and no Shiny app or public dashboard allowlist changes are made.
