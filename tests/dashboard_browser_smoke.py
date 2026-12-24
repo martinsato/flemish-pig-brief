@@ -131,6 +131,20 @@ def main():
             expect(page.locator("#risk_ratio")).to_contain_text(f"{float(base['signal_kg_grain_per_kg_pig']):.2f}",timeout=20000)
             expect(page.locator("#risk_change")).to_contain_text("+0.0%")
 
+            tab("Weather outlook")
+            expect(page.locator("#weather_status")).to_contain_text("Retrieved",timeout=20000)
+            expect(page.locator("#weather_table")).to_contain_text("Frost")
+            page.locator("#weather_location").select_option("ghent")
+            expect(page.locator("#weather_summary")).to_contain_text("12.0°C")
+            chart("#weather_temperature")
+            chart("#weather_rain")
+            with page.expect_download() as dl:
+                page.locator("#download_weather").click()
+            with open(dl.value.path(),encoding="utf-8") as data_file:
+                rows=list(csv.DictReader(data_file))
+            assert rows and {r["location"] for r in rows}=={"ghent"}
+            page.screenshot(path=str(OUT/"07-weather-SYNTHETIC-test.png"),full_page=True)
+
             tab("Data & downloads")
             expect(page.locator("#data_diag_status")).to_contain_text("Matched to Class E week",timeout=20000)
             page.locator("#reload_data").click()
@@ -154,10 +168,10 @@ def main():
         (OUT/"browser-test.json").write_text(json.dumps({
             "status":"PASS","tested":["snapshot KPIs","price selection","date control and CSV",
               "horizon and evaluation window","accuracy and interval charts/tables",
-              "scenario presets and CSV","reset","reload","diagnostic download","mobile layout"],
+              "scenario presets and CSV","reset","reload","diagnostic download","weather selection, charts and CSV (synthetic fixture)","mobile layout"],
             "latest_pig_week":pig["week_start"],"adverse_ratio":float(adverse["signal_kg_grain_per_kg_pig"])
         },indent=2))
-        print("Shiny browser smoke test PASS: desktop, five navigation views, interactive controls, downloads, mobile.")
+        print("Shiny browser smoke test PASS: desktop, six navigation views, interactive controls, downloads, mobile.")
     except Exception:
         log.flush()
         print((OUT / "shiny-server.log").read_text(errors="replace"))

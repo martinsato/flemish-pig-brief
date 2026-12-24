@@ -48,6 +48,8 @@ jobs:
           MPLBACKEND=Agg python run_pipeline.py --snapshot-date 2026-12-16
       - name: Dashboard snapshot and scenario checks
         run: Rscript tests/test_dashboard_intelligence.R
+      - name: Weather schema, expiry and flags
+        run: Rscript tests/test_dashboard_weather.R
       - name: Independently reproduce forecast and calibration in R
         run: Rscript R/check_forecast_audit.R
       - name: Confirm independent R check detects tampering
@@ -95,6 +97,7 @@ jobs:
       - name: Validate committed example and run Shiny browser
         run: |
           Rscript tests/test_dashboard_intelligence.R
+          PYTHONPATH=. python tests/generate_weather_fixture.py
           python tests/dashboard_browser_smoke.py
       - name: Upload browser screenshots and test logs
         if: always()
@@ -104,3 +107,61 @@ jobs:
           path: dashboard-test-output/
           if-no-files-found: warn
           retention-days: 30
+
+  publication:
+    name: Shinylive public export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install export tools and app libraries
+        run: |
+          Rscript -e 'install.packages(c("shiny","bslib","plotly","shinylive"), Ncpus=2L); stopifnot(all(vapply(c("shiny","bslib","plotly","shinylive"), requireNamespace, logical(1), quietly=TRUE)))'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test driver
+        run: |
+          python -m pip install playwright==1.51.0
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Export a reproducible test site and exercise webR
+        run: |
+          PYTHONPATH=. python tests/generate_weather_fixture.py
+          python scripts/stage_dashboard.py _dashboard_app
+          Rscript scripts/build_dashboard_site.R _dashboard_app _site
+          python tests/static_dashboard_smoke.py _site
+      - name: Upload static site smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinylive-test-evidence-${{ github.run_id }}
+          path: site-test-output/
+          if-no-files-found: warn
+          retention-days: 30
+
+  weather-live:
+    name: Live weather source integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: r-lib/actions/setup-r@v2
+      - name: Fetch real Open-Meteo data (no fixture)
+        run: python weather.py
+      - name: Independently check all 42 live weather rows
+        run: |
+          Rscript -e 'source("R/dashboard_data.R"); source("R/dashboard_intelligence.R"); source("R/dashboard_weather.R"); w<-active_weather(load_dashboard_weather()); stopifnot(!is.null(w$rows),nrow(w$rows)==42); print(head(w$rows))'
+      - name: Upload validated live weather
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-live-${{ github.run_id }}
+          path: data/clean/weather_forecast.csv
+          if-no-files-found: error

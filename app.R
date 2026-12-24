@@ -4,7 +4,13 @@ library(plotly)
 
 source(file.path("R", "dashboard_data.R"))
 source(file.path("R", "dashboard_intelligence.R"))
-initial <- load_market_dashboard(".")
+source(file.path("R", "dashboard_weather.R"))
+load_snapshot <- function() {
+  d <- load_market_dashboard(".")
+  d$weather <- load_dashboard_weather(".")
+  d
+}
+initial <- load_snapshot()
 green <- "#23634E"
 gold <- "#B37A2B"
 ink <- "#203D36"
@@ -53,7 +59,7 @@ ui <- fluidPage(
       tags$header(class="market-header",
         div(class="brand", div(class="brand-mark",icon("chart-line")),
             div(tags$h1("Flemish Pig Market Intelligence"),
-                tags$p("Belgian national prices · Forecast reliability · Feed-cost risk"))),
+                tags$p("Belgian national prices · Forecast reliability · Feed-cost risk · Weather"))),
         div(class="header-status",uiOutput("snapshot_badge"))),
       tabsetPanel(id="section",type="pills",selected="overview",
         tabPanel("Overview",value="overview",
@@ -126,13 +132,34 @@ ui <- fluidPage(
           panel("Week 2 stress scenarios","Illustrative fixed shocks already calculated in the verified Python pipeline.",
                 uiOutput("preset_table")),
           note("The ratio is purchasing power, not farm profit. Scenarios do not forecast grain prices, estimate shock probabilities or reflect all feeding and operating expenses.","caution")),
+        tabPanel("Weather outlook",value="weather",
+          div(class="section-head",tags$h2("14-day regional weather outlook"),
+              tags$p("Local daily forecasts for three illustrative Flemish locations; not farm-specific conditions.")),
+          uiOutput("weather_status"),
+          div(class="market-grid controls",
+            div(class="market-panel compact",
+                selectInput("weather_location","Forecast location",choices=setNames(names(weather_locations),weather_locations),
+                            selected="roeselare",selectize=FALSE)),
+            div(class="market-panel compact",uiOutput("weather_download_ui"))),
+          uiOutput("weather_summary"),
+          div(class="market-grid two",
+            panel("Daily temperature","Minimum and maximum in °C",plotlyOutput("weather_temperature",height="325px")),
+            panel("Daily precipitation","Total precipitation in mm",plotlyOutput("weather_rain",height="325px"))),
+          panel("Daily outlook & planning flags","Forecast dates in Europe/Brussels local time",
+                uiOutput("weather_table")),
+          note("Illustrative planning flags: daily high ≥28°C, low ≤0°C, precipitation ≥15 mm or wind gust ≥60 km/h. These are not official warnings or animal-health thresholds; longer-range forecasts are less certain.","caution"),
+          tags$p(class="small-detail", "Forecast data: ",
+                 tags$a(href="https://open-meteo.com/",target="_blank",rel="noopener noreferrer","Open-Meteo"),
+                 " under ",tags$a(href="https://creativecommons.org/licenses/by/4.0/",target="_blank",rel="noopener noreferrer","CC BY 4.0"),
+                 ". Values normalized to daily CSV and planning flags calculated by this app. For official warnings, see ",
+                 tags$a(href="https://www.meteo.be/en/",target="_blank",rel="noopener noreferrer","Royal Meteorological Institute of Belgium"),".")),
         tabPanel("Data & downloads",value="data",
           div(class="section-head",tags$h2("Data quality & downloads"),
               tags$p("Check observation dates, inspect gaps and export the loaded snapshot.")),
           panel("Data availability",NULL,uiOutput("quality_table"),uiOutput("data_diag_status"),
             div(class="reload-line",actionButton("reload_data","Reload local snapshot",class="btn-primary"),
                 uiOutput("reload_status")),
-            tags$p(class="small-detail","The application reads pipeline output files. It does not retrieve new prices itself; run the weekly data pipeline or unpack a successful workflow artifact first.")),
+            tags$p(class="small-detail","The application reads validated pipeline output files. The hosted build receives the latest successfully published snapshot; for a local copy, run the pipeline or unpack a verified artifact.")),
           div(class="market-grid two",
             panel("Export data and reports",NULL,downloadButton("download_forecast","Published forecast CSV",class="btn-outline-primary"),
                   downloadButton("download_signal","Price-grain signal CSV",class="btn-outline-primary"),
@@ -364,6 +391,56 @@ server <- function(input, output, session) {
       Grain=sprintf("%+.0f%%",s$grain_change_pct),`Grain/pig kg`=sprintf("%.2f",s$signal_kg_grain_per_kg_pig),
       Change=sprintf("%+.1f%%",s$change_vs_observed_pct),check.names=FALSE))
   })
+  # Re-evaluate the freshness of the weather data even in a long-lived session.
+  fresh_weather <- reactive({
+    invalidateLater(60000,session)
+    active_weather(data()$weather)
+  })
+  selected_weather <- reactive({
+    w <- fresh_weather()
+    req(!is.null(w$rows),input$weather_location)
+    w$rows[w$rows$location==input$weather_location,,drop=FALSE]
+  })
+  output$weather_status <- renderUI({
+    w <- fresh_weather()
+    if(is.null(w$rows)) return(note(w$message,"caution"))
+    note(paste("Retrieved",format(w$rows$retrieved[1],"%d %b %Y %H:%M UTC",tz="UTC"),
+                "· forecasts expire 36 hours after retrieval ·",nrow(w$rows)/3,"remaining days"),"positive")
+  })
+  output$weather_summary <- renderUI({
+    w <- fresh_weather()
+    if(is.null(w$rows)) return(NULL)
+    d <- selected_weather()
+    div(class="market-grid three",
+        metric("Lowest minimum",paste0(fmt(min(d$min_c),1),"°C"),"Daily low","Remaining outlook"),
+        metric("Highest maximum",paste0(fmt(max(d$max_c),1),"°C"),"Daily high","Remaining outlook"),
+        metric("Flagged days",as.character(sum(weather_flags(d)!="None")),"Illustrative planning flags",
+               "Not official weather warnings",if(any(weather_flags(d)!="None")) "caution" else "positive"))
+  })
+  output$weather_temperature <- renderPlotly({
+    validate(need(!is.null(fresh_weather()$rows),"No fresh weather values."))
+    d <- selected_weather()
+    p <- plot_ly(x=d$date,y=d$min_c,type="scatter",mode="lines+markers",name="Daily low",
+                 line=list(color="#557D9E",width=2))
+    p <- add_lines(p,x=d$date,y=d$max_c,name="Daily high",inherit=FALSE,line=list(color=gold,width=2))
+    plot_style(p,"Date","°C")
+  })
+  output$weather_rain <- renderPlotly({
+    validate(need(!is.null(fresh_weather()$rows),"No fresh weather values."))
+    d <- selected_weather(); p <- plot_ly(x=d$date,y=d$rain_mm,type="bar",marker=list(color="#557D9E"))
+    plot_style(p,"Date","mm",FALSE)
+  })
+  output$weather_table <- renderUI({
+    if(is.null(fresh_weather()$rows)) return(note("No fresh daily forecast is available.","caution"))
+    d <- selected_weather()
+    simple_table(data.frame(Date=week_label(d$date),`Min (°C)`=sprintf("%.1f",d$min_c),
+      `Max (°C)`=sprintf("%.1f",d$max_c),`Precip. (mm)`=sprintf("%.1f",d$rain_mm),
+      `Gust (km/h)`=sprintf("%.1f",d$gust_kmh),`Planning flags`=weather_flags(d),check.names=FALSE))
+  })
+  output$weather_download_ui <- renderUI({
+    if(is.null(fresh_weather()$rows)) return(tags$p(class="small-detail","Weather download unavailable until refreshed."))
+    downloadButton("download_weather","Download selected weather",class="btn-outline-primary")
+  })
   output$quality_table <- renderUI({
     d <- data()
     quality_row <- function(df,col,label,unit) {
@@ -377,7 +454,7 @@ server <- function(input, output, session) {
   })
   output$data_diag_status <- renderUI({note(data()$diagnostic_message,if(diag_ready()) "positive" else "caution")})
   observeEvent(input$reload_data,{
-    revised <- tryCatch(load_market_dashboard("."),error=function(e)e)
+    revised <- tryCatch(load_snapshot(),error=function(e)e)
     if(inherits(revised,"error")) {
       reload_message(paste("Reload rejected — previous snapshot retained:",conditionMessage(revised)))
       showNotification("Reload rejected. The previously loaded snapshot is retained.",type="error")
@@ -394,6 +471,9 @@ server <- function(input, output, session) {
     downloadHandler(filename=function() name,content=function(file)
       utils::write.csv(make_data(),file,row.names=FALSE,na=""))
   }
+  output$download_weather <- csv_download("regional_weather.csv",function() {
+    d <- selected_weather(); d[,weather_columns,drop=FALSE]
+  })
   output$download_prices <- csv_download("filtered_prices.csv",active_series)
   output$download_forecast <- csv_download("forecast.csv",function()data()$forecast)
   output$download_signal <- csv_download("signal.csv",function()data()$signal)

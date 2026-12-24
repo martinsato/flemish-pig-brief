@@ -8,3 +8,10 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+
+# Current weather and site export are generated, never committed
+data/clean/weather_forecast.csv
+site-test-output/
+dashboard-test-output/
+_site/
+_dashboard_app/
