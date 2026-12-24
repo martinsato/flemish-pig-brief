@@ -3,444 +3,421 @@ library(bslib)
 library(plotly)
 
 source(file.path("R", "dashboard_data.R"))
-dashboard_data <- load_dashboard_data(".")
+source(file.path("R", "dashboard_intelligence.R"))
+initial <- load_market_dashboard(".")
+green <- "#23634E"
+gold <- "#B37A2B"
+ink <- "#203D36"
+muted <- "#61746C"
 
-format_eur <- function(value) {
-  if (length(value) == 0 || is.na(value) || !is.finite(value)) {
-    return("Unavailable")
-  }
-  paste0(
-    "€",
-    formatC(value, format = "f", digits = 2, big.mark = ",", decimal.mark = ".")
+fmt <- function(x, digits=2) {
+  if (length(x)!=1L || !is.finite(x)) return("Unavailable")
+  formatC(x, format="f", digits=digits, big.mark=",", decimal.mark=".")
+}
+eur <- function(x) paste0("€",fmt(x))
+pct <- function(x) paste0(fmt(x,1), "%")
+signed_pct <- function(x) sprintf("%+.1f%%", x)
+week_label <- function(x) format(as.Date(x), "%d %b %Y")
+
+panel <- function(title, subtitle=NULL, ...) {
+  div(class="market-panel", div(class="panel-heading", tags$h2(title),
+      if (!is.null(subtitle)) tags$p(class="panel-subtitle",subtitle)), ...)
+}
+metric <- function(label, value, unit, detail, tone="neutral") {
+  div(class=paste("market-metric",tone), div(class="metric-label",label),
+      div(class="metric-value",value), div(class="metric-unit",unit),
+      div(class="metric-detail",detail))
+}
+note <- function(text, tone="neutral") div(class=paste("market-note",tone), text)
+latest_metric <- function(data, column, label, unit) {
+  row <- last_available(data,column)
+  if (is.null(row)) return(metric(label,"Unavailable",unit,"No observed value"))
+  metric(label,eur(row[[column]][1]),unit,paste("Week of",week_label(row$week_start[1])))
+}
+plot_style <- function(p, x_title=NULL, y_title=NULL, legend=TRUE) {
+  p <- plotly::layout(p, paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF",
+      font=list(family="Arial, sans-serif",color=ink,size=12),
+      xaxis=list(title=x_title,gridcolor="#E9EDE8",automargin=TRUE),
+      yaxis=list(title=y_title,gridcolor="#E9EDE8",automargin=TRUE),
+      margin=list(l=60,r=22,t=18,b=55), showlegend=legend,
+      legend=list(orientation="h",x=0,y=-.24,bgcolor="rgba(0,0,0,0)"))
+  plotly::config(p, displaylogo=FALSE, responsive=TRUE,
+                 modeBarButtonsToRemove=c("lasso2d","select2d","autoScale2d"))
+}
+
+ui <- fluidPage(
+  theme=bs_theme(version=5,primary=green,bg="#F5F5EF",fg=ink),
+  tags$head(tags$meta(name="viewport",content="width=device-width, initial-scale=1"),
+            tags$link(rel="stylesheet",href="dashboard.css")),
+  div(class="market-app",
+      tags$header(class="market-header",
+        div(class="brand", div(class="brand-mark",icon("chart-line")),
+            div(tags$h1("Flemish Pig Market Intelligence"),
+                tags$p("Belgian national prices · Forecast reliability · Feed-cost risk"))),
+        div(class="header-status",uiOutput("snapshot_badge"))),
+      tabsetPanel(id="section",type="pills",selected="overview",
+        tabPanel("Overview",value="overview",
+          div(class="section-head",tags$h2("Market overview"),
+              tags$p("The latest reported observations, on their own quotation dates.")),
+          uiOutput("overview_metrics"),
+          uiOutput("overview_insight"),
+          div(class="market-grid two",
+            panel("Class E price trend","Recent 52 weeks · EUR per 100 kg carcass",
+                  plotlyOutput("overview_pig",height="300px")),
+            panel("Feed purchasing power","Recent 52 weeks · kg of grain per kg pig meat",
+                  plotlyOutput("overview_signal",height="300px"))),
+          panel("Latest forecast","Published point forecasts and historical-error ranges",
+                uiOutput("overview_forecasts"))),
+        tabPanel("Price explorer",value="prices",
+          div(class="section-head",tags$h2("Price explorer"),
+              tags$p("Explore one price series at a time to keep units comparable.")),
+          div(class="market-grid sidebar-layout",
+            panel("Filters",NULL,
+              selectInput("series","Market series",choices=c("Class E pig price"="pig",
+                "Feed wheat"="wheat","Feed barley"="barley"),selected="pig",selectize=FALSE),
+              dateRangeInput("price_dates","Quoted week range",
+                start=max(min(initial$pig$week_start),max(initial$pig$week_start)-365*3),
+                end=max(initial$pig$week_start),min=min(initial$pig$week_start),
+                max=max(initial$pig$week_start),format="yyyy-mm-dd",separator=" to "),
+              actionButton("price_latest_year","Latest year",class="btn-outline-secondary"),
+              tags$hr(),downloadButton("download_prices","Download filtered prices",
+                                       class="btn-outline-primary")),
+            panel("Historical price series",NULL,uiOutput("explorer_summary"),
+                  plotlyOutput("explorer_plot",height="405px")))),
+        tabPanel("Forecast & reliability",value="forecast",
+          div(class="section-head",tags$h2("Forecast & reliability"),
+              tags$p("Compare point-forecast errors and the actual coverage of the uncertainty ranges.")),
+          div(class="market-grid controls",
+            div(class="market-panel compact",
+                selectInput("horizon","Forecast horizon",choices=setNames(dashboard_horizons,
+                            paste(dashboard_horizons,"weeks")),selected=4,selectize=FALSE)),
+            div(class="market-panel compact",
+                selectInput("period","Backtest target window",choices=setNames(names(dashboard_periods),
+                  unname(dashboard_periods)),selected="last_52_weeks",selectize=FALSE))),
+          uiOutput("forecast_details"),
+          panel("Published forecast & uncertainty","Bars show each published range separately; they are not continuous probability bands.",
+                plotlyOutput("forecast_plot",height="345px")),
+          uiOutput("diagnostic_status"),
+          div(class="market-grid two",
+            panel("Model comparison","Mean absolute error · EUR per 100 kg; smaller is better",
+                  plotlyOutput("accuracy_plot",height="365px")),
+            panel("Range calibration","Coverage across horizons; dashed lines indicate nominal targets",
+                  plotlyOutput("coverage_plot",height="365px"))),
+          div(class="market-grid two",
+            panel("Accuracy diagnostics","MAE, RMSE, signed bias and skill against last price",
+                  uiOutput("accuracy_table")),
+            panel("Interval diagnostics","Directional misses, full mean width and interval score",
+                  uiOutput("interval_table"))),
+          note("Model comparisons are retrospective and use revised data. No challenger is promoted automatically; the 90% range is sensitivity analysis, not the published range.")),
+        tabPanel("Risk lab",value="risk",
+          div(class="section-head",tags$h2("Feed-cost risk lab"),
+              tags$p("Illustrative changes in pig and grain prices, anchored to their latest complete same-week observation.")),
+          uiOutput("risk_reference"),
+          div(class="market-grid sidebar-layout",
+            panel("Market scenario",NULL,
+              sliderInput("pig_shock","Pig price change",-30,30,0,step=1,post="%"),
+              sliderInput("grain_shock","Grain price change",-30,30,0,step=1,post="%"),
+              div(class="preset-buttons",actionButton("adverse","Adverse −10% / +10%",class="btn-outline-secondary"),
+                  actionButton("favorable","Favorable +10% / −10%",class="btn-outline-secondary"),
+                  actionButton("reset_risk","Reset",class="btn-outline-secondary")),
+              tags$hr(),downloadButton("download_scenario","Download scenario",class="btn-outline-primary")),
+            panel("Scenario result",NULL,uiOutput("risk_result"),
+                  plotlyOutput("risk_plot",height="300px"))),
+          panel("Week 2 stress scenarios","Illustrative fixed shocks already calculated in the verified Python pipeline.",
+                uiOutput("preset_table")),
+          note("The ratio is purchasing power, not farm profit. Scenarios do not forecast grain prices, estimate shock probabilities or reflect all feeding and operating expenses.","caution")),
+        tabPanel("Data & downloads",value="data",
+          div(class="section-head",tags$h2("Data quality & downloads"),
+              tags$p("Check observation dates, inspect gaps and export the loaded snapshot.")),
+          panel("Data availability",NULL,uiOutput("quality_table"),uiOutput("data_diag_status"),
+            div(class="reload-line",actionButton("reload_data","Reload local snapshot",class="btn-primary"),
+                uiOutput("reload_status")),
+            tags$p(class="small-detail","The application reads pipeline output files. It does not retrieve new prices itself; run the weekly data pipeline or unpack a successful workflow artifact first.")),
+          div(class="market-grid two",
+            panel("Export data and reports",NULL,downloadButton("download_forecast","Published forecast CSV",class="btn-outline-primary"),
+                  downloadButton("download_signal","Price-grain signal CSV",class="btn-outline-primary"),
+                  uiOutput("diagnostic_downloads"), uiOutput("report_downloads")),
+            panel("Official sources",NULL,
+                  tags$ul(class="source-list",
+                    tags$li(tags$a(href="https://agriculture.ec.europa.eu/data-and-analysis/markets/overviews/market-observatories/meat/pigmeat-statistics_en",
+                                   target="_blank",rel="noopener noreferrer","European Commission Meat Market Observatory")," — Belgian Class E pig prices."),
+                    tags$li(tags$a(href="https://agriculture.ec.europa.eu/data-and-analysis/markets/overviews/market-observatories/crops/cereals-statistics_en",
+                                   target="_blank",rel="noopener noreferrer","European Commission Crops Market Observatory")," — Brussels feed wheat and barley.")),
+                  note("The source data describe Belgium as a whole, not specific Flemish farms. The grain measure is a simple 50/50 wheat-barley price mix."))))
+      ),
+      tags$footer(class="market-footer","Flemish Pig Price & Weather Brief · Analytical decision support · Belgium")
   )
-}
-
-format_percent <- function(value) {
-  if (is.na(value)) {
-    return("Unavailable")
-  }
-  paste0(formatC(value, format = "f", digits = 0), "%")
-}
-
-latest_row <- function(data, date_column) {
-  data[which.max(data[[date_column]]), , drop = FALSE]
-}
-
-series_labels <- c(
-  pig = "Class E pig price",
-  wheat = "Feed wheat",
-  barley = "Feed barley"
-)
-
-ui <- page_sidebar(
-  title = "Pig market brief",
-  theme = bs_theme(version = 5, bootswatch = "flatly", primary = "#176B73"),
-  sidebar = sidebar(
-    width = 300,
-    title = "Explore the data",
-    selectInput(
-      "market_series",
-      "Price series",
-      choices = c(
-        "Class E pig price" = "pig",
-        "Feed wheat" = "wheat",
-        "Feed barley" = "barley"
-      ),
-      selected = "pig"
-    ),
-    dateRangeInput(
-      "price_dates",
-      "Historical date range",
-      start = max(
-        min(dashboard_data$pig$week_start),
-        max(dashboard_data$pig$week_start) - 365 * 3
-      ),
-      end = max(dashboard_data$pig$week_start),
-      min = min(dashboard_data$pig$week_start),
-      max = max(dashboard_data$pig$week_start),
-      format = "yyyy-mm-dd",
-      separator = " to "
-    ),
-    checkboxGroupInput(
-      "forecast_horizons",
-      "Forecast horizons",
-      choices = c("1 week" = 1, "4 weeks" = 4, "8 weeks" = 8, "12 weeks" = 12),
-      selected = as.character(dashboard_data$forecast$weeks_ahead)
-    ),
-    tags$hr(),
-    tags$small(
-      "Price data are Belgian national series, not Flanders-only figures."
-    )
-  ),
-  tags$div(
-    class = "dashboard-intro",
-    tags$p(
-      class = "lead",
-      "Weekly prices, the grain purchasing signal and model ranges in one place."
-    ),
-    tags$p(
-      class = "scope-note",
-      "Belgium-wide market data, not Flanders-only figures."
-    )
-  ),
-  layout_column_wrap(
-    width = 1 / 3,
-    fill = FALSE,
-    fillable = FALSE,
-    card(
-      class = "metric-card",
-      card_body(
-        tags$div(class = "metric-label", "Latest selected price"),
-        uiOutput("latest_price"),
-        uiOutput("latest_price_date")
-      )
-    ),
-    card(
-      class = "metric-card",
-      card_body(
-        tags$div(class = "metric-label", "Latest price-grain signal"),
-        uiOutput("latest_signal"),
-        uiOutput("signal_context")
-      )
-    ),
-    card(
-      class = "metric-card",
-      card_body(
-        uiOutput("forecast_metric_label"),
-        uiOutput("forecast_metric"),
-        uiOutput("forecast_metric_date")
-      )
-    )
-  ),
-  layout_columns(
-    col_widths = c(6, 6),
-    fill = FALSE,
-    fillable = FALSE,
-    card(
-      card_header("Market price trend"),
-      tags$p(
-        class = "chart-note",
-        "Choose one series at a time: pig meat is EUR/100 kg; feed grain is EUR/tonne."
-      ),
-      plotlyOutput("market_plot", height = "330px")
-    ),
-    card(
-      card_header("Price-grain signal"),
-      tags$p(
-        class = "chart-note",
-        "Kilos of the 50/50 wheat-barley grain measure per kg of pig meat; ",
-        "the dashed line is the full-history median."
-      ),
-      plotlyOutput("signal_plot", height = "330px")
-    )
-  ),
-  card(
-    card_header("Class E forecast and uncertainty"),
-    tags$p(
-      class = "chart-note",
-      "Low/high bands are 80th-percentile historical-error ranges, not guarantees. ",
-      "Coverage is backtest evidence, not a promise of future accuracy."
-    ),
-    plotlyOutput("forecast_plot", height = "330px")
-  ),
-  tags$style(HTML("
-    .dashboard-intro { padding: 1.15rem 1.35rem .5rem; }
-    .dashboard-intro .lead { font-size: 1.25rem; font-weight: 650; margin-bottom: .35rem; }
-    .scope-note, .chart-note { color: #52616b; font-size: .9rem; }
-    .chart-note { margin: .25rem 1rem .5rem; min-height: 2.5rem; }
-    .metric-card { min-height: 128px; border-top: 3px solid #176B73; }
-    .metric-label { color: #52616b; font-size: .82rem; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
-    .metric-value { color: #173c4b; font-size: 1.7rem; font-weight: 700; line-height: 1.25; }
-    .forecast-value { font-size: 1.35rem; }
-    .metric-detail { color: #52616b; font-size: .82rem; margin-top: .25rem; }
-  "))
 )
 
 server <- function(input, output, session) {
-  selected_historical_dates <- reactive({
-    req(input$price_dates)
-    as.Date(input$price_dates)
+  data <- reactiveVal(initial)
+  reload_message <- reactiveVal("Loaded from local outputs.")
+  output$snapshot_badge <- renderUI({
+    d <- data()
+    div(class="snapshot-badge",span(class="status-dot"),"Local snapshot",
+        tags$small(paste("Pig week",week_label(max(d$pig$week_start)))))
   })
-
-  market_series <- reactive({
-    selected <- selected_historical_dates()
-    feed_dates <- dashboard_data$feed$week_start
-    data <- if (identical(input$market_series, "pig")) {
-      data.frame(
-        week_start = dashboard_data$pig$week_start,
-        value = dashboard_data$pig$price_eur,
-        label = "Class E pig price",
-        unit = "EUR/100 kg"
-      )
-    } else if (identical(input$market_series, "wheat")) {
-      data.frame(
-        week_start = feed_dates,
-        value = dashboard_data$feed[["Feed wheat"]],
-        label = "Feed wheat",
-        unit = "EUR/tonne"
-      )
-    } else {
-      data.frame(
-        week_start = feed_dates,
-        value = dashboard_data$feed[["Feed barley"]],
-        label = "Feed barley",
-        unit = "EUR/tonne"
-      )
-    }
-    data[data$week_start >= selected[1] & data$week_start <= selected[2], , drop = FALSE]
+  output$overview_metrics <- renderUI({
+    d <- data(); r <- d$reference
+    div(class="market-grid metrics",
+        latest_metric(d$pig,"price_eur","Class E pig price","EUR / 100 kg"),
+        latest_metric(d$feed,"Feed wheat","Feed wheat","EUR / tonne"),
+        latest_metric(d$feed,"Feed barley","Feed barley","EUR / tonne"),
+        if (is.null(r)) metric("Grain purchasing power","Unavailable","kg / kg","No complete week")
+        else metric("Grain purchasing power",fmt(r$ratio),"kg grain / kg pig",
+                    paste(week_label(r$week),"· Median",fmt(r$median)),
+                    if (r$ratio<r$median) "caution" else "positive"))
   })
-
-  selected_forecasts <- reactive({
-    horizons <- suppressWarnings(as.numeric(input$forecast_horizons))
-    dashboard_data$forecast[
-      dashboard_data$forecast$weeks_ahead %in% horizons,
-      ,
-      drop = FALSE
-    ]
+  output$overview_insight <- renderUI({
+    r <- data()$reference
+    if (is.null(r)) return(note("Purchasing power is unavailable because no complete price-grain week exists.","caution"))
+    delta <- 100*(r$ratio/r$median-1)
+    tone <- if (delta<0) "caution" else "positive"
+    note(paste0("Grain purchasing power was ",fmt(abs(delta),1),"% ",
+                if (delta<0) "below" else if(delta>0) "above" else "from",
+                " the full-history median in the week of ",week_label(r$week),
+                ". Grain and pig prices have separate reporting calendars."),tone)
   })
-
-  output$latest_price <- renderUI({
-    data <- market_series()
-    data <- data[!is.na(data$value), , drop = FALSE]
-    if (nrow(data) == 0) {
-      return(tags$div(class = "metric-value", "No observations"))
-    }
-    latest <- latest_row(data, "week_start")
-    tags$div(class = "metric-value", format_eur(latest$value))
+  series_plot <- function(d, label, unit) {
+    validate(need(nrow(d)>0 && any(is.finite(d$value)),"No observed prices in this range."))
+    p <- plot_ly(d,x=~week_start,y=~value,type="scatter",mode="lines",
+      name=label,line=list(color=green,width=2.5),connectgaps=FALSE,
+      hovertemplate=paste0("%{x|%d %b %Y}<br>%{y:.2f} ",unit,"<extra></extra>"))
+    plot_style(p,"Week starting",unit,FALSE)
+  }
+  output$overview_pig <- renderPlotly({
+    d <- tail(series_frame(data(),"pig"),52)
+    series_plot(d,"Class E price","EUR/100 kg")
   })
-
-  output$latest_price_date <- renderUI({
-    data <- market_series()
-    data <- data[!is.na(data$value), , drop = FALSE]
-    if (nrow(data) == 0) {
-      return(tags$div(class = "metric-detail", "No non-missing value in this range"))
-    }
-    latest <- latest_row(data, "week_start")
-    tags$div(
-      class = "metric-detail",
-      paste(series_labels[[input$market_series]], "on", format(latest$week_start, "%d %b %Y"))
-    )
+  output$overview_signal <- renderPlotly({
+    d <- tail(data()$signal,52); r <- data()$reference
+    validate(need(!is.null(r) && any(is.finite(d$signal)),"No complete signal in recent weeks."))
+    p <- plot_ly(d,x=~week_start,y=~signal,type="scatter",mode="lines",
+                 line=list(color=green,width=2.5),name="Observed ratio",connectgaps=FALSE,
+                 hovertemplate="%{x|%d %b %Y}<br>%{y:.2f} kg/kg<extra></extra>")
+    p <- add_lines(p,x=range(d$week_start),y=rep(r$median,2),name="Historical median",
+                   inherit=FALSE,line=list(color=gold,dash="dash",width=2))
+    plot_style(p,"Week starting","kg grain / kg pig")
   })
-
-  output$latest_signal <- renderUI({
-    data <- dashboard_data$signal
-    dates <- selected_historical_dates()
-    data <- data[
-      data$week_start >= dates[1] &
-        data$week_start <= dates[2] &
-        !is.na(data$signal),
-      ,
-      drop = FALSE
-    ]
-    if (nrow(data) == 0) {
-      return(tags$div(class = "metric-value", "Unavailable"))
-    }
-    latest <- latest_row(data, "week_start")
-    tags$div(
-      class = "metric-value",
-      paste0(formatC(latest$signal, format = "f", digits = 2), " kg/kg")
-    )
+  simple_table <- function(df) {
+    tags$div(class="table-scroll",tags$table(class="market-table",
+      tags$thead(tags$tr(lapply(names(df),tags$th))),
+      tags$tbody(lapply(seq_len(nrow(df)),function(j) tags$tr(lapply(df[j,,drop=FALSE],
+                                                                  function(v) tags$td(as.character(v))))))))
+  }
+  output$overview_forecasts <- renderUI({
+    fc <- data()$forecast
+    rows <- data.frame(Horizon=paste(fc$weeks_ahead,"weeks"),
+      `Target week`=week_label(fc$week_start),`Point (EUR/100 kg)`=vapply(fc$forecast,eur,""),
+      `Published range`=paste(vapply(fc$low,eur,""),"–",vapply(fc$high,eur,"")),
+      `Recent coverage`=vapply(fc[["inside_last_year_%"]],pct,""),check.names=FALSE)
+    simple_table(rows)
   })
-
-  output$signal_context <- renderUI({
-    dates <- selected_historical_dates()
-    data <- dashboard_data$signal
-    data <- data[
-      data$week_start >= dates[1] &
-        data$week_start <= dates[2] &
-        !is.na(data$signal),
-      ,
-      drop = FALSE
-    ]
-    if (nrow(data) == 0) {
-      return(tags$div(class = "metric-detail", "No complete signal weeks in this range"))
-    }
-    latest <- latest_row(data, "week_start")
-    median_value <- stats::median(dashboard_data$signal$signal, na.rm = TRUE)
-    tags$div(
-      class = "metric-detail",
-      paste0(
-        "On ", format(latest$week_start, "%d %b %Y"),
-        "; full-history median ", formatC(median_value, format = "f", digits = 2)
-      )
-    )
+  active_series <- reactive({
+    req(input$series,input$price_dates)
+    subset_dates(series_frame(data(), input$series), input$price_dates)
   })
-
-  output$forecast_metric_label <- renderUI({
-    data <- selected_forecasts()
-    if (nrow(data) == 0) {
-      return(tags$div(class = "metric-label", "Selected forecast"))
-    }
-    horizon <- max(data$weeks_ahead)
-    tags$div(class = "metric-label", paste(horizon, "week forecast"))
+  observeEvent(input$price_latest_year,{
+    d <- series_frame(data(),input$series); last <- max(d$week_start)
+    updateDateRangeInput(session,"price_dates",start=max(min(d$week_start),last-365),end=last)
   })
-
-  output$forecast_metric <- renderUI({
-    data <- selected_forecasts()
-    if (nrow(data) == 0) {
-      return(tags$div(class = "metric-value", "No horizon selected"))
-    }
-    latest <- data[which.max(data$weeks_ahead), , drop = FALSE]
-    tags$div(
-      class = "metric-value forecast-value",
-      paste0(format_eur(latest$forecast), " (", format_eur(latest$low), "–", format_eur(latest$high), ")")
-    )
+  output$explorer_summary <- renderUI({
+    d <- active_series()
+    valid <- d[is.finite(d$value),]
+    if (!nrow(valid)) return(note("No observed prices in this range."))
+    last <- tail(valid,1); first <- head(valid,1)
+    note(paste(last$label,":",nrow(valid),"observations · latest",eur(last$value),last$unit,
+               "· change",signed_pct(100*(last$value/first$value-1)),
+               "from first available observation in selected range."))
   })
-
-  output$forecast_metric_date <- renderUI({
-    data <- selected_forecasts()
-    if (nrow(data) == 0) {
-      return(tags$div(class = "metric-detail", "Select one or more horizons"))
-    }
-    latest <- data[which.max(data$weeks_ahead), , drop = FALSE]
-    tags$div(
-      class = "metric-detail",
-      paste0(
-        format(latest$week_start, "%d %b %Y"),
-        "; latest-year backtest coverage ",
-        format_percent(latest[["inside_last_year_%"]])
-      )
-    )
+  output$explorer_plot <- renderPlotly({
+    d <- active_series()
+    validate(need(nrow(d)>0,"No observations in this date range."))
+    series_plot(d,d$label[1],d$unit[1])
   })
-
-  output$market_plot <- renderPlotly({
-    data <- market_series()
-    validate(need(nrow(data) > 0, "No observations in the selected date range."))
-    first <- data[which(!is.na(data$value))[1], , drop = FALSE]
-    plot <- plot_ly(
-      data,
-      x = ~week_start,
-      y = ~value,
-      type = "scatter",
-      mode = "lines",
-      name = first$label,
-      line = list(color = "#176B73", width = 2),
-      connectgaps = FALSE
-    )
-    layout(
-      plot,
-      xaxis = list(title = "Week starting", rangeslider = list(visible = FALSE)),
-      yaxis = list(title = first$unit),
-      margin = list(l = 65, r = 20, b = 50, t = 20)
-    )
+  selected_horizon <- reactive({ req(input$horizon); as.numeric(input$horizon) })
+  selected_forecast <- reactive({
+    f <- data()$forecast
+    f[f$weeks_ahead == selected_horizon(),,drop=FALSE]
   })
-
-  output$signal_plot <- renderPlotly({
-    dates <- selected_historical_dates()
-    data <- dashboard_data$signal
-    data <- data[
-      data$week_start >= dates[1] & data$week_start <= dates[2],
-      ,
-      drop = FALSE
-    ]
-    validate(need(nrow(data) > 0, "No signal observations in the selected date range."))
-    median_value <- stats::median(dashboard_data$signal$signal, na.rm = TRUE)
-    plot <- plot_ly(
-      data,
-      x = ~week_start,
-      y = ~signal,
-      type = "scatter",
-      mode = "lines",
-      name = "Price-grain signal",
-      line = list(color = "#176B73", width = 2),
-      connectgaps = FALSE
-    )
-    plot <- add_lines(
-      plot,
-      x = range(data$week_start),
-      y = c(median_value, median_value),
-      name = "Full-history median",
-      line = list(color = "#D99000", dash = "dash", width = 2),
-      inherit = FALSE
-    )
-    layout(
-      plot,
-      xaxis = list(title = "Week starting", rangeslider = list(visible = FALSE)),
-      yaxis = list(title = "kg grain per kg pig meat"),
-      margin = list(l = 65, r = 20, b = 50, t = 20)
-    )
+  diag_ready <- reactive(!is.null(data()$diagnostics))
+  selected_accuracy <- reactive({
+    req(diag_ready(),input$period)
+    a <- data()$diagnostics$accuracy
+    a[a$period==input$period & a$weeks_ahead==selected_horizon(),,drop=FALSE]
   })
-
+  selected_intervals <- reactive({
+    req(diag_ready(),input$period)
+    i <- data()$diagnostics$intervals
+    i[i$period==input$period & i$weeks_ahead==selected_horizon(),,drop=FALSE]
+  })
+  output$forecast_details <- renderUI({
+    req(input$period)
+    f <- selected_forecast()
+    recent <- if (input$period=="last_156_weeks") f[["inside_3y_%"]] else f[["inside_last_year_%"]]
+    div(class="market-grid three",
+        metric(paste(f$weeks_ahead,"week forecast"),eur(f$forecast),"EUR / 100 kg",
+               paste("Target",week_label(f$week_start))),
+        metric("Published range",paste0(eur(f$low)," – ",eur(f$high)),"EUR / 100 kg",
+               "Expanding historical 80% error range"),
+        metric("Observed coverage",pct(recent),unname(dashboard_periods[[input$period]]),
+               if(recent<80) "Below nominal 80% target" else "At or above nominal 80% target",
+               if(recent<80) "caution" else "positive"))
+  })
   output$forecast_plot <- renderPlotly({
-    data <- selected_forecasts()
-    validate(need(nrow(data) > 0, "Select at least one forecast horizon."))
-    horizon_ticks <- sort(unique(dashboard_data$forecast$weeks_ahead))
-    data$hover_text <- paste0(
-      data$weeks_ahead, "-week horizon<br>",
-      "Forecast week: ", format(data$week_start, "%d %b %Y"),
-      "<br>Point: ", vapply(data$forecast, format_eur, character(1)),
-      "<br>Range: ", vapply(data$low, format_eur, character(1)),
-      " to ", vapply(data$high, format_eur, character(1)),
-      "<br>Latest-year coverage: ",
-      vapply(data[["inside_last_year_%"]], format_percent, character(1))
-    )
-    caps <- data.frame(
-      x = rep(data$weeks_ahead, 2),
-      y = c(data$low, data$high),
-      x_start = rep(data$weeks_ahead - 0.12, 2),
-      x_end = rep(data$weeks_ahead + 0.12, 2)
-    )
-    plot <- plot_ly()
-    plot <- add_segments(
-      plot,
-      data = data,
-      x = ~weeks_ahead,
-      xend = ~weeks_ahead,
-      y = ~low,
-      yend = ~high,
-      name = "80th-percentile error range",
-      line = list(color = "#8CBABD", width = 5),
-      hoverinfo = "skip"
-    )
-    plot <- add_segments(
-      plot,
-      data = caps,
-      x = ~x_start,
-      xend = ~x_end,
-      y = ~y,
-      yend = ~y,
-      name = "Range bounds",
-      showlegend = FALSE,
-      line = list(color = "#176B73", width = 2),
-      hoverinfo = "skip"
-    )
-    plot <- add_lines(
-      plot,
-      data = data,
-      x = ~weeks_ahead,
-      y = ~forecast,
-      name = "Forecast point",
-      line = list(color = "#176B73", width = 2)
-    )
-    plot <- add_markers(
-      plot,
-      data = data,
-      x = ~weeks_ahead,
-      y = ~forecast,
-      text = ~hover_text,
-      hovertemplate = "%{text}<extra></extra>",
-      name = "Forecast point",
-      showlegend = FALSE,
-      marker = list(color = "#176B73", size = 8)
-    )
-    layout(
-      plot,
-      xaxis = list(
-        title = "Forecast horizon (weeks ahead)",
-        tickmode = "array",
-        tickvals = horizon_ticks,
-        ticktext = ifelse(
-          horizon_ticks == 1,
-          "1 week",
-          paste(horizon_ticks, "weeks")
-        ),
-        range = c(min(data$weeks_ahead) - 0.5, max(data$weeks_ahead) + 0.5)
-      ),
-      yaxis = list(title = "EUR/100 kg"),
-      margin = list(l = 65, r = 20, b = 50, t = 20)
-    )
+    f <- data()$forecast; chosen <- selected_horizon()
+    f$color <- ifelse(f$weeks_ahead==chosen,green,"#97B4A7")
+    f$hover <- paste0(f$weeks_ahead," weeks<br>",week_label(f$week_start),
+      "<br>Point €",sprintf("%.2f",f$forecast),"<br>Range €",sprintf("%.2f",f$low),
+      "–€",sprintf("%.2f",f$high),"<br>Recent coverage ",sprintf("%.1f%%",f[["inside_last_year_%"]]))
+    p <- plot_ly(f,x=~weeks_ahead,y=~forecast,type="scatter",mode="markers",
+      marker=list(color=f$color,size=11),text=~hover,hoverinfo="text",name="Point estimate",
+      error_y=list(type="data",symmetric=FALSE,array=f$high-f$forecast,
+                   arrayminus=f$forecast-f$low,visible=TRUE,color="#75A591",thickness=2,width=7))
+    p <- plot_style(p,"Weeks ahead","EUR/100 kg",FALSE)
+    plotly::layout(p,xaxis=list(tickvals=dashboard_horizons,range=c(0,13),title="Weeks ahead"))
   })
-
+  output$diagnostic_status <- renderUI({
+    if (diag_ready()) note(paste("Week 2 diagnostics:",data()$diagnostic_message),"positive")
+    else note(data()$diagnostic_message,"caution")
+  })
+  output$accuracy_plot <- renderPlotly({
+    validate(need(diag_ready(),data()$diagnostic_message))
+    a <- selected_accuracy()
+    a <- a[order(a$mae_eur_100kg,decreasing=TRUE),]
+    a$label <- unname(dashboard_models[a$model])
+    a$color <- ifelse(a$model=="production",green,"#B9C9C0")
+    p <- plot_ly(a,x=~mae_eur_100kg,y=~factor(label,levels=label),type="bar",orientation="h",
+                 marker=list(color=a$color),hovertemplate="%{y}<br>MAE €%{x:.2f}<extra></extra>")
+    p <- plot_style(p,"MAE (EUR/100 kg)",NULL,FALSE)
+    plotly::layout(p,margin=list(l=150,r=18,b=55,t=15),yaxis=list(automargin=TRUE))
+  })
+  output$coverage_plot <- renderPlotly({
+    validate(need(diag_ready(),data()$diagnostic_message))
+    req(input$period)
+    i <- data()$diagnostics$intervals
+    i <- i[i$period==input$period & i$calibration %in% c("expanding_80","expanding_90"),]
+    p <- plot_ly()
+    for (name in c("expanding_80","expanding_90")) {
+      v <- i[i$calibration==name,]; col <- if (name=="expanding_80") green else gold
+      p <- add_lines(p,data=v,x=~weeks_ahead,y=~coverage_pct,name=dashboard_calibrations[[name]],
+        line=list(color=col,width=2.5),inherit=FALSE,hovertemplate="%{x} weeks<br>%{y:.1f}%<extra></extra>")
+      p <- add_markers(p,data=v,x=~weeks_ahead,y=~coverage_pct,marker=list(color=col,size=7),
+        name=dashboard_calibrations[[name]],showlegend=FALSE,inherit=FALSE,hovertemplate="%{y:.1f}%<extra></extra>")
+      p <- add_lines(p,x=c(1,12),y=rep(v$target_pct[1],2),line=list(color=col,dash="dash"),
+                     inherit=FALSE,showlegend=FALSE,hoverinfo="skip")
+    }
+    p <- plot_style(p,"Weeks ahead","Observed coverage (%)")
+    plotly::layout(p,xaxis=list(tickvals=dashboard_horizons,title="Weeks ahead"),yaxis=list(range=c(0,105),title="Coverage (%)"))
+  })
+  output$accuracy_table <- renderUI({
+    if (!diag_ready()) return(note("No validated diagnostics in this snapshot.","caution"))
+    a <- selected_accuracy()
+    simple_table(data.frame(Model=unname(dashboard_models[a$model]),
+      MAE=sprintf("%.2f",a$mae_eur_100kg),RMSE=sprintf("%.2f",a$rmse_eur_100kg),
+      Bias=sprintf("%+.2f",a$bias_eur_100kg),Skill=ifelse(is.na(a$mae_skill_pct),"Unavailable",sprintf("%+.1f%%",a$mae_skill_pct)),
+      check.names=FALSE))
+  })
+  output$interval_table <- renderUI({
+    if (!diag_ready()) return(note("No validated diagnostics in this snapshot.","caution"))
+    i <- selected_intervals()
+    simple_table(data.frame(Range=unname(dashboard_calibrations[i$calibration]),
+      Coverage=sprintf("%.1f%%",i$coverage_pct),Below=sprintf("%.1f%%",i$below_pct),
+      Above=sprintf("%.1f%%",i$above_pct),`Width (EUR)`=sprintf("%.2f",i$mean_width_eur_100kg),
+      Score=sprintf("%.2f",i$mean_interval_score),check.names=FALSE))
+  })
+  observeEvent(input$adverse,{updateSliderInput(session,"pig_shock",value=-10);updateSliderInput(session,"grain_shock",value=10)})
+  observeEvent(input$favorable,{updateSliderInput(session,"pig_shock",value=10);updateSliderInput(session,"grain_shock",value=-10)})
+  observeEvent(input$reset_risk,{updateSliderInput(session,"pig_shock",value=0);updateSliderInput(session,"grain_shock",value=0)})
+  scenario <- reactive({
+    req(input$pig_shock,input$grain_shock)
+    validate(need(!is.null(data()$reference),"No complete pig/feed reference."))
+    simulate_market_shock(data()$reference,input$pig_shock,input$grain_shock)
+  })
+  output$risk_reference <- renderUI({
+    r <- data()$reference
+    if (is.null(r)) return(note("No complete pig and grain reference week.","caution"))
+    note(paste("Reference week",week_label(r$week),"· Pig",eur(r$pig),"/100 kg · Grain",
+               eur(r$grain),"/tonne · Observed ratio",fmt(r$ratio),"kg/kg"))
+  })
+  output$risk_result <- renderUI({
+    s <- scenario()
+    div(class="risk-result",div(class="risk-primary",div(class="metric-label","Simulated purchasing power"),
+       div(id="risk_ratio",class="risk-value",paste(fmt(s$signal_kg_grain_per_kg_pig),"kg/kg")),
+       div(id="risk_change",class=if(s$change_vs_observed_pct<0) "risk-negative" else "risk-positive",
+           paste(signed_pct(s$change_vs_observed_pct),"vs observed"))),
+       div(class="risk-assumptions",span(paste("Pig:",eur(s$pig_eur_100kg),"/100 kg")),
+           span(paste("Grain:",eur(s$grain_eur_t),"/tonne"))))
+  })
+  output$risk_plot <- renderPlotly({
+    r <- data()$reference;s <- scenario()
+    v <- c(r$ratio,s$signal_kg_grain_per_kg_pig,r$median)
+    p <- plot_ly(x=c("Observed","Scenario","Historical median"),y=v,type="bar",
+      marker=list(color=c("#9AB9A9",if(v[2]<v[1]) gold else green,"#B9C5BC")),
+      hovertemplate="%{x}<br>%{y:.2f} kg/kg<extra></extra>")
+    plot_style(p,NULL,"kg grain / kg pig",FALSE)
+  })
+  output$preset_table <- renderUI({
+    if (!diag_ready()) return(note("Verified Python preset scenarios are unavailable. The interactive calculation still uses the loaded complete observation.","caution"))
+    s <- data()$diagnostics$scenarios
+    simple_table(data.frame(Scenario=s$scenario,Pig=sprintf("%+.0f%%",s$pig_change_pct),
+      Grain=sprintf("%+.0f%%",s$grain_change_pct),`Grain/pig kg`=sprintf("%.2f",s$signal_kg_grain_per_kg_pig),
+      Change=sprintf("%+.1f%%",s$change_vs_observed_pct),check.names=FALSE))
+  })
+  output$quality_table <- renderUI({
+    d <- data()
+    quality_row <- function(df,col,label,unit) {
+      rows <- df[is.finite(df[[col]]),,drop=FALSE]; n <- nrow(rows)
+      data.frame(Series=label,Unit=unit,`Latest observed week`=if(n) week_label(max(rows$week_start)) else "Unavailable",
+        Observations=n,`Missing rows`=sum(is.na(df[[col]])),check.names=FALSE)
+    }
+    simple_table(rbind(quality_row(d$pig,"price_eur","Class E","EUR/100 kg"),
+      quality_row(d$feed,"Feed wheat","Feed wheat","EUR/t"),quality_row(d$feed,"Feed barley","Feed barley","EUR/t"),
+      quality_row(d$signal,"signal","Complete price-grain signal","kg/kg")))
+  })
+  output$data_diag_status <- renderUI({note(data()$diagnostic_message,if(diag_ready()) "positive" else "caution")})
+  observeEvent(input$reload_data,{
+    revised <- tryCatch(load_market_dashboard("."),error=function(e)e)
+    if(inherits(revised,"error")) {
+      reload_message(paste("Reload rejected — previous snapshot retained:",conditionMessage(revised)))
+      showNotification("Reload rejected. The previously loaded snapshot is retained.",type="error")
+    } else {
+      data(revised)
+      updateDateRangeInput(session,"price_dates",
+        start=max(min(revised$pig$week_start),max(revised$pig$week_start)-365*3),
+        end=max(revised$pig$week_start),min=min(revised$pig$week_start),max=max(revised$pig$week_start))
+      reload_message(paste("Reloaded local snapshot; latest Class E week",week_label(max(revised$pig$week_start))))
+    }
+  })
+  output$reload_status <- renderUI(tags$p(class="small-detail",reload_message()))
+  csv_download <- function(name,make_data) {
+    downloadHandler(filename=function() name,content=function(file)
+      utils::write.csv(make_data(),file,row.names=FALSE,na=""))
+  }
+  output$download_prices <- csv_download("filtered_prices.csv",active_series)
+  output$download_forecast <- csv_download("forecast.csv",function()data()$forecast)
+  output$download_signal <- csv_download("signal.csv",function()data()$signal)
+  output$download_scenario <- csv_download("market_scenario.csv",scenario)
+  output$download_accuracy <- csv_download("forecast_accuracy.csv",function(){req(diag_ready());data()$diagnostics$accuracy})
+  output$download_intervals <- csv_download("forecast_interval_diagnostics.csv",function(){req(diag_ready());data()$diagnostics$intervals})
+  output$download_presets <- csv_download("market_risk_scenarios.csv",function(){req(diag_ready());data()$diagnostics$scenarios})
+  output$diagnostic_downloads <- renderUI({
+    if (!diag_ready()) return(note("Week 2 diagnostic CSVs are not available."))
+    div(class="download-list",downloadButton("download_accuracy","Model accuracy CSV",class="btn-outline-primary"),
+        downloadButton("download_intervals","Interval diagnostics CSV",class="btn-outline-primary"),
+        downloadButton("download_presets","Stress scenarios CSV",class="btn-outline-primary"))
+  })
+  report_download <- function(name) downloadHandler(filename=function()name,content=function(file){
+    req(!is.null(data()$reports[[name]]));writeLines(data()$reports[[name]],file,useBytes=TRUE)
+  })
+  output$download_summary <- report_download("weekly_summary.md")
+  output$download_reliability <- report_download("forecast_reliability.md")
+  output$report_downloads <- renderUI({
+    r <- data()$reports
+    div(class="download-list",
+      if (!is.null(r[["weekly_summary.md"]])) downloadButton("download_summary","Weekly market summary",class="btn-outline-primary"),
+      if (!is.null(r[["forecast_reliability.md"]])) downloadButton("download_reliability","Reliability report",class="btn-outline-primary"))
+  })
 }
 
-shinyApp(ui = ui, server = server)
+shinyApp(ui,server)

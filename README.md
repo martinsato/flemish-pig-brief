@@ -215,32 +215,33 @@ To rebuild the R report, open `data/clean/validation.Rmd` in RStudio and click *
 
 Raw workbooks, normalized JSON and provenance are saved with their date in `data/raw/`. Clean tables, including `forecast.csv`, `forecast_backtest.csv` and `weekly_summary.md`, are saved in `data/clean/`.
 
-## Interactive Shiny dashboard
+## Week 3 — interactive market intelligence dashboard
 
-From the repository root, install the dashboard's R packages once and launch it:
+The Shiny app has a responsive, custom agricultural theme and five views:
+
+- **Overview:** independently dated Class E, wheat, barley and complete price-grain cards, recent trends, forecast ranges and historically benchmarked purchasing power.
+- **Price explorer:** filter by series and quotation week, examine recent movement, export the selected observations without mixing price units.
+- **Forecast & reliability:** 1/4/8/12-week point forecasts with historical-error bars, model comparison, latest 52/156 target-week controls, MAE/RMSE/bias/skill, and interval coverage, directional misses, width and scores. The published forecast rule is unchanged.
+- **Risk lab:** simulate independent pig and grain price shocks from -30% to +30%, reset or apply adverse/favorable presets, see the result and download the scenario. It uses the latest complete same-week reference, not a combination of different reporting dates.
+- **Data & downloads:** observation dates, missingness, source links, in-memory CSV/report exports, and explicit local snapshot reload.
+
+Launch from the repository root in R:
 
 ```r
 install.packages(c("shiny", "bslib", "plotly"))
 shiny::runApp(".")
 ```
 
-Run the Python pipeline separately with `python run_pipeline.py` before starting the dashboard when you want to refresh its input data. The pipeline does not start or wait for the Shiny server.
-
-The sidebar lets you choose a single price series, filter historical dates, and select forecast horizons. The dashboard shows an interactive price chart, the price-grain signal against its full-history median, and forecast points with their historical-error ranges. Pig and feed prices use separate units, so the app plots one series at a time rather than implying they share a scale.
-
-The app reads the cleaned CSV outputs from `data/clean/`. Run the data pipeline above to rebuild the required pig-price, feed-price, signal and forecast files before launching it.
-
-The price series and forecast are Belgian data, not Flanders-only figures. Pig prices are EUR per 100 kg; feed wheat and barley are EUR per tonne; the price-grain signal is kg of grain per kg of pig meat. Forecast low/high values are 80th-percentile historical-error ranges, not guarantees, and recent backtest coverage is shown as context.
-
-Run the dashboard data-loader tests with base R (no Shiny packages required):
+The repository includes an internally consistent, reproducible **archived example** from the frozen 16 December 2026 inputs (latest pig and complete grain observation: 7 December 2026), including Week 2 diagnostic CSVs and report. This allows immediate local startup without downloading prices. For current data, first run the full Python pipeline and base-R checker:
 
 ```bash
-Rscript tests/test_dashboard_data.R
+python -m pip install -r requirements.txt
+python run_pipeline.py
+Rscript R/check_forecast_audit.R
 ```
 
-## Tools
+Alternatively, unpack the latest successful `market-brief-...` GitHub Actions artifact at the repository root (replace the generated `data/clean/` files together). Choose **Data & downloads → Reload local snapshot**. The app checks same-snapshot pig, feed, signal and forecast consistency; a mismatched base refresh is rejected and an already loaded session retains the old valid data. Missing, stale or inconsistent Week 2 metrics are explicitly unavailable, rather than combined with newer prices. The application does not fetch the Commission reports directly, and publishing a weekly GitHub artifact does not automatically sync a deployed Shiny app. No weather forecast is fabricated or displayed: a live, validated weather data output has not been merged into the weekly pipeline.
 
-- **Python** (pandas, NumPy, Matplotlib): data pipeline, signal and forecast
-- **R** (Shiny, bslib, Plotly): interactive dashboard; forecast, ggplot2 and R Markdown for the independent statistical check
+Browser CI starts the actual Shiny application in headless Chromium and tests the desktop/mobile layout, all five views, price series and filters, horizon/period selectors, scenario presets, reset, reload and downloads. It uploads screenshots and server logs in a `shiny-ui-preview-...` artifact. Base-R tests additionally reject mismatched snapshots and stale diagnostics, and validate scenario calculations.
 
-The optional LLM can provide wording for the written brief; the dashboard runs locally with R Shiny.
+**Interpretation:** Belgian national market observations, not Flanders-only farm receipts. The 50/50 grain purchasing-power measure is illustrative, not a complete cost or margin model. Historical forecast-error ranges are not guaranteed outcomes, and market shocks are sensitivity analysis, not forecasts or probabilities. This branch builds and tests the local application; hosting the app publicly requires a separate deployment configuration.
