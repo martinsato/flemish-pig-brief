@@ -32,7 +32,7 @@ Feed is the biggest cost on a pig farm, so the pig price alone does not show how
 
 ## Data
 
-Source: European Commission, Agri-food Data Portal (weekly prices for Belgium, read through its public API).
+Source for the archived results below: European Commission, Agri-food Data Portal (weekly prices for Belgium, frozen December 2026 snapshot). Live updates use the Commission observatory workbooks described below.
 
 | Series | Period used | Unit |
 |---|---|---|
@@ -134,9 +134,16 @@ python run_pipeline.py
 
 The runner uses the current Python interpreter, runs each script with the repository root as its working directory, and streams its output. It stops at the first failure and reports the script name and exit code. Results change as new weekly prices are published. Python 3.12 and pinned direct dependency versions are used by CI.
 
-A live refresh keeps the archived Belgian history from the checked-in `2026-12-16` seed and re-requests an eight-week overlap plus all subsequent completed weeks, in windows of no more than 13 weeks. It uses the official `memberStateCodes`, `beginDate` and `endDate` filters ([European Commission API guide](https://agridata.ec.europa.eu/extensions/API_Documentation/API-Guide.html)). This avoids the large all-history requests that timed out on GitHub Actions. Recent API rows replace the overlapping seed rows, so revisions within that overlap are incorporated without creating conflicting duplicate weeks. Older revisions are not automatically captured: periodically review and update the historical seed in a separate, validated change as the live download window grows. Requests retry temporary network failures and reject invalid schemas, countries, date ranges, units, prices and historical coverage. A failed request or empty overall live response stops the refresh; it does not substitute an archived-only forecast. The Class E series must contain every weekly observation from November 2015. The wheat and barley series must each cover at least 80% of their historical weekly calendar; missing weeks are not imputed. The live pipeline warns when the latest data is more than 14 days old and stops when the latest data is older than 28 days for pig prices or 56 days for either grain series. These are conservative operational guardrails, not a guarantee of official publication timing.
+Live refreshes use the European Commission's published Excel workbooks rather than the Agri-food Data Portal JSON API, which has repeatedly timed out:
+ 
+- [Meat Market Observatory — pigmeat statistics](https://agriculture.ec.europa.eu/data-and-analysis/markets/overviews/market-observatories/meat/pigmeat-statistics_en): the weekly pig-price workbook, Belgian Class E and S (EUR/100 kg carcass) and piglets (EUR/head).
+- [Crops Market Observatory — cereals statistics](https://agriculture.ec.europa.eu/data-and-analysis/markets/overviews/market-observatories/crops/cereals-statistics_en): the weekly cereals-price workbook, public Belgian feed wheat and barley, Brussels, departure from production area (EUR/tonne).
+ 
+The Commission reports have rolling historical coverage; the checked-in 16 December 2026 JSON snapshots remain the frozen historical seed. The new workbook replaces only observations it actually publishes for the selected series, including revisions, and leaves older and unrelated records unchanged. Each refresh requires overlapping history for every selected series and checks dates, currency, units, duplicate prices and freshness. A report that is older than the seed, malformed, missing known observations within its coverage, or unavailable fails the workflow instead of silently publishing stale data. Refresh the frozen seed in a separate, validated maintenance change before the rolling workbook no longer overlaps it; revisions outside the workbook coverage are not captured. The original workbooks, normalized JSON, and per-source provenance JSON (URLs, SHA-256 hashes, date coverage, revisions and new observations) are archived together. If the Commission moves its file links or changes the workbook structure, the corresponding endpoint/parser in `market_reports.py` must be reviewed.
+ 
+The Class E series must contain every weekly observation from November 2015. The wheat and barley series must each cover at least 80% of their historical weekly calendar; missing weeks are not imputed. The live pipeline warns when the latest data is more than 14 days old and stops when the latest data is older than 28 days for pig prices or 56 days for either grain series. Different reporting calendars are respected: the latest pig price may be newer than the latest complete price-grain signal.
 
-To reproduce the archived December 2026 results without contacting the API:
+To reproduce the archived December 2026 results without downloading the workbooks:
 
 ```bash
 python run_pipeline.py --snapshot-date 2026-12-16
@@ -148,13 +155,14 @@ This replays the two checked-in raw JSON snapshots and intentionally skips the l
 
 The [Weekly market brief workflow](.github/workflows/weekly-brief.yml) is scheduled for Friday at 09:17 UTC (10:17 CET / 11:17 CEST), after the usual Thursday cereal reference date. It can also be started manually from the repository's **Actions** tab once the workflow is on the default branch and Actions is enabled. GitHub may delay scheduled runs. Public repositories with no activity for 60 days can have schedules disabled; re-enable the workflow in Actions if necessary.
 
-Each run installs the pinned Python dependencies, runs the Python unit tests, downloads and validates the data, produces the forecast and weekly summary, and uploads a dated run artifact with the combined seed-plus-live JSON snapshots, provenance manifests identifying the historical seed and each requested date range, cleaned tables, forecast backtest and charts. Artifacts are configured to expire after 90 days. If a stage fails, no new brief is published. The workflow has read-only repository permissions: it does not commit generated files back to `main`.
+Each run installs the pinned Python dependencies, runs the Python unit tests, downloads and validates the data, produces the forecast and weekly summary, and uploads a dated run artifact with the original XLSX files, provenance and raw JSON, cleaned tables, forecast backtest and charts. Artifacts are configured to expire after 90 days. If a stage fails, no new brief is published. The workflow has read-only repository permissions: it does not commit generated files back to `main`.
 
 A separate [test workflow](.github/workflows/tests.yml) runs Python tests, reproduces the archived outputs and runs the base-R dashboard loader tests on pull requests and pushes to `main`. The independent R Markdown report and Shiny package environment still have their own manual package setup.
 
 | Script | What it does |
 |---|---|
-| `market_data.py` | Shared API ingestion, validation and atomic output helpers |
+| `market_data.py` | Shared ingestion, validation and atomic output helpers |
+| `market_reports.py` | Commission workbook downloads, parsing, historical merge and provenance |
 | `01_pigs.py` | Downloads and cleans pig prices |
 | `02_feed.py` | Downloads and cleans feed grain prices |
 | `03_signal.py` | Calculates and plots the price-cost signal |
@@ -174,7 +182,7 @@ python -m unittest discover -s tests
 
 To rebuild the R report, open `data/clean/validation.Rmd` in RStudio and click **Knit**. It needs the packages `forecast`, `ggplot2`, `knitr` and `rmarkdown`.
 
-Combined historical and live snapshots are saved with their refresh date in `data/raw/`, alongside a provenance JSON manifest for each series. The frozen original snapshots are preserved. Clean tables, including `forecast.csv`, `forecast_backtest.csv` and `weekly_summary.md`, are saved in `data/clean/`.
+Raw workbooks, normalized JSON and provenance are saved with their date in `data/raw/`. Clean tables, including `forecast.csv`, `forecast_backtest.csv` and `weekly_summary.md`, are saved in `data/clean/`.
 
 ## Interactive Shiny dashboard
 
