@@ -106,6 +106,48 @@ jobs:
           grep -q 'forecast_audit_rows.csv:production: maximum difference' "$tmp/check.log"
 
 
+  time-series:
+    name: Advanced R time series research
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install pinned time series package
+        run: Rscript scripts/install_time_series_packages.R
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Replay validated Belgian history and forecast audit
+        run: |
+          python -m pip install -r requirements.txt
+          python run_pipeline.py --snapshot-date 2026-12-16
+      - name: Test chronological protocol and R functions
+        run: Rscript tests/test_time_series.R
+      - name: Run advanced time series analysis
+        run: Rscript scripts/time_series_analysis.R
+      - name: Verify rows and scores independently in Python
+        run: python scripts/check_ts_analysis.py
+      - name: Print archived example report
+        run: cat data/clean/ts_analysis.md
+      - name: Upload statistical evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-series-research-${{ github.run_id }}
+          path: |
+            data/clean/ts_*.csv
+            data/clean/ts_*.png
+            data/clean/ts_*.md
+            data/clean/ts_session.txt
+          if-no-files-found: error
+          retention-days: 90
+
+
   dashboard:
     name: Shiny browser and responsive layout
     runs-on: ubuntu-latest
