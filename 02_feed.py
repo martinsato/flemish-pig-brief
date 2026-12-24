@@ -36,5 +36,5 @@ def main(raw_file=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Download or replay Belgian feed prices")
-    parser.add_argument("--raw-file", help="Replay archived JSON instead of contacting the API")
+    parser.add_argument("--raw-file", help="Replay archived JSON instead of downloading the Commission workbook")
     main(parser.parse_args().raw_file)

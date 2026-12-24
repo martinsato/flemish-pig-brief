@@ -39,6 +39,7 @@ jobs:
           if-no-files-found: error
           path: |
             data/raw/*.json
+            data/raw/*.xlsx
             data/clean/pig_prices.csv
             data/clean/feed_prices.csv
             data/clean/signal.csv
