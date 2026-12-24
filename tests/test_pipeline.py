@@ -58,6 +58,8 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(commands[i][-2], "--raw-file")
             self.assertEqual(commands[i][-1], str(run_pipeline.PROJECT_ROOT / "data" /
                 "raw" / f"{prefix}_2026-12-16.json"))
+        self.assertNotIn(str(run_pipeline.PROJECT_ROOT / "10_eu_markets.py"), [c[1] for c in commands])
+        self.assertEqual(len(commands), len(run_pipeline.SCRIPTS) - 1)
         for command in commands[2:]:
             self.assertEqual(len(command), 2)
 

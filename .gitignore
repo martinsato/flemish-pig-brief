@@ -20,3 +20,9 @@ _dashboard_app/
 data/clean/farm_*.csv
 data/clean/farm_profitability.md
 data/clean/farm_profitability.png
+
+# Week 6 generated European market comparison
+data/clean/eu_*.csv
+data/clean/eu_*.md
+data/clean/eu_*.json
+data/clean/eu_*.png

@@ -16,6 +16,7 @@ SCRIPTS = (
     "07_reliability.py",
     "08_summary.py",
     "09_profitability.py",
+    "10_eu_markets.py",
 )
 
 
@@ -37,6 +38,11 @@ def main(snapshot_date=None):
     else:
         snapshots = {}
     for script in SCRIPTS:
+        if snapshot_date is not None and script == "10_eu_markets.py":
+            # The archived Belgian snapshot predates the independent EU archive.
+            # Replay EU separately with its own CSV/provenance date.
+            print("[pipeline] Skipping EU comparison for historical Belgian-only replay", flush=True)
+            continue
         script_path = PROJECT_ROOT / script
         if not script_path.is_file():
             print(f"Pipeline failed: {script} was not found.", file=sys.stderr)

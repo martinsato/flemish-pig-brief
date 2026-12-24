@@ -12,7 +12,9 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Interactive R Shiny dashboard
 - [x] Automated tests and offline replay
 - [x] Weekly GitHub Actions refresh workflow (runs on the default branch when enabled)
-- [x] Week 2 rolling-origin forecast reliability audit, base-R cross-check and illustrative market risk scenarios
+- [x] Week 2 rolling-origin forecast reliability audit, base-R cross-check and illustrative market sensitivity scenarios
+- [x] Week 5 illustrative farm profitability and sensitivity analysis
+- [x] Week 6 comparative European market statistics and independent R cross-check
 
 ## The problem
 
@@ -319,3 +321,58 @@ For offline reproduction, run `python run_pipeline.py --snapshot-date 2026-12-16
 | `farm_profitability.png` | Margin sensitivity heatmap and conditional simulation distribution |
 
 To experiment without modifying the project defaults, copy the JSON to a separate file, adjust the inputs, and run `python 09_profitability.py --assumptions my_farm.json --out my_scenarios`. No farm records are required in GitHub; keep confidential farm inputs outside the public repository. All generated tables identify the reference week and latest pig week. The CI replay checks five economic table/report hashes and the archived report against the frozen inputs; the existing six forecast/source/summary hashes remain unchanged. Week 5 does not change the R Shiny dashboard, its public data allowlist or its deployment settings.
+
+## Week 6 — comparative European agricultural price statistics
+
+This companion analysis extends the Belgian brief to comparable Class E carcass quotations across all 27 EU member states and the published EU aggregate. It uses the official [European Commission Meat Market Observatory](https://agriculture.ec.europa.eu/data-and-analysis/markets/overviews/market-observatories/meat/pigmeat-statistics_en) **Class E Prices** worksheet in the same workbook already downloaded by the Belgian pipeline. The EU series is the published Commission quotation, not an unweighted country average. All prices are EUR/100 kg carcass, not farm-specific receipts.
+
+The archived example was published 23 December and retrieved 24 December 2026. It covers 120 calendar weeks (2 September 2024–14 December 2026), a separate and newer data vintage than the original 16 December Belgian-only replay. On the common week of 14 December:
+
+| Indicator | Result |
+|---|---:|
+| Belgium Class E | €136.31/100 kg |
+| Published EU Class E | €139.26/100 kg |
+| Belgium minus EU | −€2.95/100 kg (−2.12%) |
+| Countries with same-week observations | 17 of 27 |
+| Belgium 52-week change | −9.10% |
+| Germany–Belgium weekly log-change correlation | 0.65 (119 paired changes) |
+
+Ten member-state quotations are not reported for that reference week, including the Netherlands, Denmark and Poland; the report shows them as unavailable rather than comparing stale values. The Belgian quote ranks second lowest among the **17 observed countries only**; price differences do not establish productivity, production costs or competitiveness.
+
+- [Archived example report](docs/week6_example.md)
+- [Descriptive statistics implementation](eu_markets.py)
+- [Independent base-R verifier](R/check_eu_markets.R)
+- [Frozen normalized Commission panel](data/raw/eu_class_e_2026-12-24.csv) and [provenance](data/raw/eu_class_e_2026-12-24_provenance.json) (original workbook SHA-256, retrieval date, publication date, panel SHA-256 and source units).
+
+![European price trends, same-week quotations, Belgian–EU spread and pairwise weekly changes](docs/eu_market_comparison.png)
+
+### Statistical methodology
+
+1. Validate worksheet units, unique country headers, Monday dates and ISO weeks, finite positive numeric quotes and publication dates. Confidential/missing cells remain missing; no invented or carried-forward prices.
+2. Select the most recent date with both Belgian and official EU quotes. Every cross-sectional comparison uses that date; include last observed dates and coverage per market.
+3. Calculate changes at exact 4- and 52-week lags, and sample standard deviations of consecutive weekly log-price changes in the last 52 calendar change dates (minimum 39 observed changes).
+4. Calculate pairwise Pearson correlations of weekly log changes with Belgium over the report window (minimum 26 paired changes and nonzero variation). These are descriptive associations, not tests of price transmission or causality. Serial dependence, common shocks and overlapping EU composition matter.
+5. Check prices, missingness, coverage, lagged changes, standard deviations, paired counts, correlations and spread series independently in base R. CI also verifies that the check rejects a deliberately altered statistic.
+
+The workbook is a rolling historical window; archived vintages may contain later revisions. Do not mix the example's December 24 vintage with the prior frozen December 16 Belgian results as though they were retrieved on the same day. Further econometric modeling (stationarity, cointegration and structural breaks) needs an appropriate longer panel and out-of-sample validation.
+
+### Reproduce the archived analysis
+
+```bash
+python 10_eu_markets.py --snapshot data/raw/eu_class_e_2026-12-24.csv --metadata data/raw/eu_class_e_2026-12-24_provenance.json
+Rscript R/check_eu_markets.R
+```
+
+For a live refresh, `python run_pipeline.py` calls Week 6 after the existing Belgian pipeline stages. The new stage reuses the already archived same-run pig workbook, checks its provenance and reconciles every available Belgian quotation with the cleaned Belgian Class E data. No additional HTTP request is required. If the schema, source age or reconciliation fails, it does not publish new comparison outputs. The historical Belgian-only `--snapshot-date 2026-12-16` replay skips Week 6; replay the independent EU archive with the command above.
+
+| Generated output in `data/clean/` | Description |
+|---|---|
+| `eu_class_e_prices.csv` | Validated weekly 27-country panel plus official EU series |
+| `eu_class_e_provenance.json` | Source, units, dates and checksums |
+| `eu_market_statistics.csv` | Reference-week prices, exact lag changes, spread, sample variability and data coverage |
+| `eu_market_correlations.csv` | Pairwise weekly log-change correlation and matched counts |
+| `eu_belgium_spread.csv` | Weekly Belgian and EU prices and their absolute/relative differences |
+| `eu_market_comparison.md`, `eu_market_comparison.png` | Readable companion report and figure |
+| `eu_r_validation.csv` | Independent R verification result |
+
+The regular refresh packages these outputs in its downloadable artifact. The frozen EU replay has its own checksum manifest, independent of the existing Belgian forecast and profitability manifests. No Shiny files or deployment settings change in Week 6.
