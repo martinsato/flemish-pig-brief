@@ -57,6 +57,7 @@ jobs:
           MPLBACKEND=Agg python run_pipeline.py --snapshot-date 2026-12-16
       - name: Independently verify EU statistics in base R
         run: |
+          Rscript -e 'source("R/check_eu_markets.R"); stopifnot(is.function(check_eu_markets))'
           python 10_eu_markets.py --snapshot data/raw/eu_class_e_2026-12-24.csv --metadata data/raw/eu_class_e_2026-12-24_provenance.json
           Rscript R/check_eu_markets.R
       - name: Confirm independent R checker detects modified EU data
