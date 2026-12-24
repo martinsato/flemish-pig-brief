@@ -12,6 +12,7 @@ A weekly, automated one-page brief for Flemish pig farmers and advisers. It turn
 - [x] Interactive R Shiny dashboard
 - [x] Automated tests and offline replay
 - [x] Weekly GitHub Actions refresh workflow (runs on the default branch when enabled)
+- [x] Week 2 rolling-origin forecast reliability audit, base-R cross-check and illustrative market risk scenarios
 
 ## The problem
 
@@ -110,9 +111,36 @@ Shorter calibration windows did not improve coverage, so the live ranges remain 
 
 The detailed horizon-by-horizon accuracy, coverage and interval-width comparison is saved to [forecast_backtest.csv](data/clean/forecast_backtest.csv).
 
+## Week 2: Forecast reliability and economic risk
+
+[Read the reproducible Week 2 example](docs/week2_example.md) (frozen 16 December 2026 snapshot). The current companion report is generated alongside the weekly summary, not manually updated in the README.
+
+![Latest-year forecast reliability, archived example](docs/forecast_reliability.png)
+
+- **Equal-target comparisons:** last price, seasonal naive, classical random walk with drift, AR(1) on price differences (conditional least squares), direct regression and the existing published rule. Every origin is refit using only observed histories; all methods share the last 156 target weeks and the latest 52-week subset.
+- **Accuracy and bias:** MAE, RMSE, signed forecast-minus-realized error and MAE skill relative to last price.
+- **Range calibration:** expanding 80%, trailing 52/156-week 80%, and expanding 90% sensitivity. For each, report coverage, below/above misses, total width and interval score. The latter penalizes width and misses and should be compared **at the same nominal level**.
+- **Market stress scenarios:** illustrative ±10% shocks to pig and grain prices, anchored to the latest *same-week* complete observation. These are mechanical purchasing-power sensitivities, not grain forecasts, probabilities or profitability estimates.
+- **Independent verification:** each weekly GitHub Actions run executes a base-R reconstruction of the rolling-origin forecasts, calibration widths, error metrics and latest published forecast before uploading an artifact. This goes beyond checking aggregate README numbers or running dashboard-loader tests.
+
+The standard production forecast and 80% interval definition are unchanged. Challenger rankings are descriptive, not automatic model selection. These retrospective results use revised data and do not reconstruct release lags or point-in-time historical vintages. Since predictions at long horizons overlap, individual target errors should not be treated as independent.
+
+New outputs are generated in `data/clean/`:
+
+| File | Purpose |
+|---|---|
+| `forecast_reliability.md` and `forecast_reliability.png` | Readable companion report and figure |
+| `forecast_audit_rows.csv` | 624 equal-target rows with origin, target, actual, predictions and matured-error calibration widths |
+| `forecast_accuracy.csv` | MAE, RMSE, bias and baseline-relative skill |
+| `forecast_interval_diagnostics.csv` | Coverage, directional misses, width and proper interval score |
+| `market_risk_scenarios.csv` | Same-week grain purchasing-power stress test |
+| `forecast_r_validation.csv` | R verification checks, comparison counts and maximum absolute differences |
+
+Run the full Python pipeline, then run `Rscript R/check_forecast_audit.R` from the repository root to reproduce the cross-language check (base R only). GitHub Actions runs both and fails rather than releasing an unverified artifact. CI also modifies a temporary audit row to verify the independent check detects an incorrect forecast.
+
 ## Independent check in R
 
-The R report adds descriptive summaries and plots of the pig and grain prices, missing weeks, the price-grain signal, and horizon-level backtest accuracy and coverage. It also checks the forecast independently: it rebuilds the regression, compares it with ARIMA and ETS models on the same 156 weeks, and repeats the Diebold-Mariano test with a small-sample correction.
+The separately knitted, archived R Markdown report adds descriptive summaries and plots of the pig and grain prices, missing weeks, the price-grain signal, and horizon-level backtest accuracy and coverage. It also checks the forecast independently: it rebuilds the regression, compares it with ARIMA and ETS models on the same 156 weeks, and repeats the Diebold-Mariano test with a small-sample correction.
 
 [**Read the R report**](data/clean/validation.md) ([source code](data/clean/validation.Rmd))
 
@@ -155,9 +183,9 @@ This replays the two checked-in raw JSON snapshots and intentionally skips the l
 
 The [Weekly market brief workflow](.github/workflows/weekly-brief.yml) is scheduled for Friday at 09:17 UTC (10:17 CET / 11:17 CEST), after the usual Thursday cereal reference date. It can also be started manually from the repository's **Actions** tab once the workflow is on the default branch and Actions is enabled. GitHub may delay scheduled runs. Public repositories with no activity for 60 days can have schedules disabled; re-enable the workflow in Actions if necessary.
 
-Each run installs the pinned Python dependencies, runs the Python unit tests, downloads and validates the data, produces the forecast and weekly summary, and uploads a dated run artifact with the original XLSX files, provenance and raw JSON, cleaned tables, forecast backtest and charts. Artifacts are configured to expire after 90 days. If a stage fails, no new brief is published. The workflow has read-only repository permissions: it does not commit generated files back to `main`.
+Each run installs the pinned Python dependencies, runs the Python unit tests, downloads and validates the data, produces the forecast and weekly summary, and uploads a dated run artifact with the original XLSX files, provenance and raw JSON, cleaned tables, forecast backtest, the Week 2 companion report, tabular diagnostics, independent R check and charts. Artifacts are configured to expire after 90 days. If a stage fails, no new brief is published. The workflow has read-only repository permissions: it does not commit generated files back to `main`.
 
-A separate [test workflow](.github/workflows/tests.yml) runs Python tests, reproduces the archived outputs and runs the base-R dashboard loader tests on pull requests and pushes to `main`. The independent R Markdown report and Shiny package environment still have their own manual package setup.
+A separate [test workflow](.github/workflows/tests.yml) runs Python tests, reproduces the archived outputs and runs the base-R dashboard loader tests on pull requests and pushes to `main`. The R job also independently reconstructs the forecast and audit from the frozen snapshot and deliberately checks rejection of a modified forecast row. The separate R Markdown report and Shiny package environment still have their own manual package setup.
 
 | Script | What it does |
 |---|---|
@@ -170,6 +198,9 @@ A separate [test workflow](.github/workflows/tests.yml) runs Python tests, repro
 | `04_baseline.py` | Measures the two simple forecasting rules |
 | `05_model.py` | Backtests the model against the last value |
 | `06_forecast.py` | Makes the forecast and writes horizon-specific backtest metrics |
+| `forecast_audit.py` | Origin-safe benchmark forecasts, calibration metrics and market stress sensitivities |
+| `07_reliability.py` | Builds the Week 2 companion reliability report and diagnostic tables/chart |
+| `R/check_forecast_audit.R` | Independently reconstructs and checks Python's forecast audit in base R |
 | `08_summary.py` | Writes `data/clean/weekly_summary.md` from the cleaned signal and forecast data |
 
 The summary needs `signal.csv` and `forecast.csv`. It works without an LLM and uses a deterministic plain-language lead by default. To enable optional wording from an OpenAI-compatible chat-completions service, set `SUMMARY_API_URL` to the full chat-completions endpoint (HTTPS except for loopback) and `SUMMARY_MODEL` to the model name. Set `SUMMARY_API_KEY` in the environment when the service requires one; do not put credentials in the repository. The model receives only categorical signal/forecast descriptions, and its text is rejected if it contains numbers or date tokens. When enabled, the generated lead is labelled; every figure and date in the saved summary is formatted from validated rows in `signal.csv` and `forecast.csv`. If an enabled service fails or returns invalid text, the script exits with an error and does not write a replacement summary.

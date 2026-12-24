@@ -31,6 +31,9 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Download, validate and forecast
         run: python run_pipeline.py
+      - uses: r-lib/actions/setup-r@v2
+      - name: Independently reproduce forecast and calibration in R
+        run: Rscript R/check_forecast_audit.R
       - name: Publish completed weekly brief
         uses: actions/upload-artifact@v4
         with:
@@ -46,5 +49,12 @@ jobs:
             data/clean/forecast.csv
             data/clean/forecast_backtest.csv
             data/clean/weekly_summary.md
+            data/clean/forecast_audit_rows.csv
+            data/clean/forecast_accuracy.csv
+            data/clean/forecast_interval_diagnostics.csv
+            data/clean/market_risk_scenarios.csv
+            data/clean/forecast_reliability.md
+            data/clean/forecast_reliability.png
+            data/clean/forecast_r_validation.csv
             pig_price.png
             signal.png
