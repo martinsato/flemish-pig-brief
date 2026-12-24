@@ -1,3 +1,5 @@
+source("R/check_forecast_audit.R")  # Must be inert when sourced by Shiny.
+stopifnot(is.function(check_forecast_audit))
 source("R/dashboard_data.R")
 source("R/dashboard_intelligence.R")
 

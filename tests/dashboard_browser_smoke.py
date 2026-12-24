@@ -39,7 +39,9 @@ def main():
     try:
         for _ in range(90):
             if server.poll() is not None:
-                raise RuntimeError("Shiny server exited; inspect server log")
+                log.flush()
+                detail = (OUT / "shiny-server.log").read_text(errors="replace")
+                raise RuntimeError(f"Shiny server exited:\n{detail}")
             try:
                 with urlopen(url, timeout=1) as response:
                     if response.status == 200:
@@ -128,6 +130,10 @@ def main():
             "latest_pig_week":pig["week_start"],"adverse_ratio":float(adverse["signal_kg_grain_per_kg_pig"])
         },indent=2))
         print("Shiny browser smoke test PASS: desktop, five navigation views, interactive controls, downloads, mobile.")
+    except Exception:
+        log.flush()
+        print((OUT / "shiny-server.log").read_text(errors="replace"))
+        raise
     finally:
         server.terminate()
         try:
