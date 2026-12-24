@@ -13,6 +13,7 @@ SCRIPTS = (
     "04_baseline.py",
     "05_model.py",
     "06_forecast.py",
+    "07_reliability.py",
     "08_summary.py",
 )
 

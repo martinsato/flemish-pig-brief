@@ -242,7 +242,7 @@ ggplot(signal, aes(week_start, signal)) +
   labs(title = "Kilos of grain bought by one kilo of pig meat, Belgium",
        subtitle = sprintf("Dashed line: median (%.1f kg)", mid),
        x = NULL, y = "kg of grain",
-       caption = "Source: European Commission, Agri-food Data Portal") +
+       caption = "Source: European Commission market-price observations") +
   theme_minimal(base_size = 12)
 ```
 
@@ -325,18 +325,14 @@ kable(cbind(horizons, round(mae, 2)),
 ```
 
 ```{r python-check, echo=FALSE, results='asis'}
-# the Python results in the README use data up to this week
-if (max(pigs$week_start) == as.Date("2026-12-07")) {
-  python <- c(2.22, 6.84, 10.46, 12.03)
-  gap <- max(abs(round(mae[, "regression"], 2) - python))
-  if (gap <= 0.011) {
-    cat("**Check passed:** the R regression gives the same average errors as the Python model.\n")
-  } else {
-    cat(sprintf("**Check failed:** the R and Python regressions differ by up to EUR %.2f. Find out why before using the results.\n", gap))
-  }
-} else {
-  cat("The data is newer than the README results, so the R and Python errors are not compared here.\n")
+# Compare the regression MAE to the Python CSV generated for the SAME data.
+stopifnot(identical(as.integer(backtest$weeks_ahead), as.integer(horizons)))
+gap <- max(abs(mae[, "regression"] - backtest$mae_regression_3y))
+if (!is.finite(gap) || gap > 0.0050001) {
+  stop(sprintf("Independent regression MAE check failed: maximum gap EUR %.6f. Replay the Python pipeline for the same dates.", gap))
 }
+cat("**Check passed:** the R regression gives the same average errors as the Python model, within CSV rounding tolerance.\n")
+
 ```
 
 ```{r mae-chart, echo=FALSE}
