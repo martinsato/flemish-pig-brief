@@ -1,0 +1,2 @@
+"test","null","lag","statistic","critical_5pct","reject_5pct","candidate_break_week","development_end"
+"Zivot-Andrews (intercept and trend)","unit root without break",4,-4.06894145612891,-5.08,FALSE,"2022-02-14","2024-08-19"

@@ -410,7 +410,9 @@ The frozen sample contains **578 weeks**. The first 458 observations (through 19
 
 The more complex models do not improve every horizon. With only 13 origins per phase, these differences are descriptive, not statistically significant performance claims. The existing operational forecasting rule stays unchanged.
 
-[Full verified archived report](docs/week7_example.md) | [GitHub Actions R research evidence](https://github.com/martinsato/flemish-pig-brief/actions/runs/51637939041) (all CSVs and charts in the downloadable artifact; reproduce using the commands below).
+![Held-out forecast MAE by horizon; green denotes validation-selected models](docs/ts_forecasts.png)
+
+[Full verified archived report](docs/week7_example.md) | [Complete model scores](docs/week7_accuracy.csv) | [GitHub Actions R research evidence](https://github.com/martinsato/flemish-pig-brief/actions/runs/51637939041) (all CSVs and charts in the downloadable artifact; reproduce using the commands below).
 
 ### Reproduce the frozen Belgian example
 
