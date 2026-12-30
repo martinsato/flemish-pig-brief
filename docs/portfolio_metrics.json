@@ -1,0 +1,200 @@
+{
+  "belgian": {
+    "archive_date": "2026-12-16",
+    "first_week": "2015-11-16",
+    "last_week": "2026-12-07",
+    "weeks": 578,
+    "matched_weeks": 533,
+    "missing_grain_weeks": 45,
+    "latest_pig_eur_100kg": 135.99,
+    "latest_grain_eur_t": 202.9,
+    "latest_ratio": 6.7,
+    "median_ratio": 8.05
+  },
+  "operational_audit": [
+    {
+      "horizon": 1,
+      "production_mae_52w": 2.72,
+      "naive_mae_52w": 2.72,
+      "skill_52w_pct": 0.0,
+      "coverage_52w_pct": 78.8,
+      "coverage_156w_pct": 82.1,
+      "mean_width_52w": 9.46,
+      "forecast": 135.99,
+      "low": 131.33,
+      "high": 140.65,
+      "target_week": "2026-12-14"
+    },
+    {
+      "horizon": 4,
+      "production_mae_52w": 8.72,
+      "naive_mae_52w": 9.55,
+      "skill_52w_pct": 8.7,
+      "coverage_52w_pct": 65.4,
+      "coverage_156w_pct": 82.7,
+      "mean_width_52w": 26.47,
+      "forecast": 136.69,
+      "low": 123.04,
+      "high": 150.35,
+      "target_week": "2027-01-04"
+    },
+    {
+      "horizon": 8,
+      "production_mae_52w": 14.65,
+      "naive_mae_52w": 15.39,
+      "skill_52w_pct": 4.8,
+      "coverage_52w_pct": 69.2,
+      "coverage_156w_pct": 85.3,
+      "mean_width_52w": 37.31,
+      "forecast": 139.43,
+      "low": 120.4,
+      "high": 158.45,
+      "target_week": "2027-02-01"
+    },
+    {
+      "horizon": 12,
+      "production_mae_52w": 16.08,
+      "naive_mae_52w": 16.97,
+      "skill_52w_pct": 5.2,
+      "coverage_52w_pct": 82.7,
+      "coverage_156w_pct": 92.3,
+      "mean_width_52w": 51.1,
+      "forecast": 145.04,
+      "low": 119.49,
+      "high": 170.59,
+      "target_week": "2027-03-01"
+    }
+  ],
+  "research": {
+    "development_n": 458,
+    "development_end": "2024-08-19",
+    "forecasts": 624,
+    "successful_forecasts": 624,
+    "validation_origins": 13,
+    "test_origins": 13,
+    "stationarity": [
+      {
+        "transformation": "log_price",
+        "test": "ADF (intercept)",
+        "lag": 4,
+        "statistic": -1.805,
+        "critical_5pct": -2.87,
+        "reject_5pct": false
+      },
+      {
+        "transformation": "log_price",
+        "test": "ADF (intercept)",
+        "lag": 12,
+        "statistic": -2.2835,
+        "critical_5pct": -2.87,
+        "reject_5pct": false
+      },
+      {
+        "transformation": "log_price",
+        "test": "KPSS (level)",
+        "lag": 4,
+        "statistic": 3.9773,
+        "critical_5pct": 0.463,
+        "reject_5pct": true
+      },
+      {
+        "transformation": "log_price",
+        "test": "KPSS (level)",
+        "lag": 12,
+        "statistic": 1.6116,
+        "critical_5pct": 0.463,
+        "reject_5pct": true
+      },
+      {
+        "transformation": "log_first_difference",
+        "test": "ADF (intercept)",
+        "lag": 4,
+        "statistic": -9.0394,
+        "critical_5pct": -2.87,
+        "reject_5pct": true
+      },
+      {
+        "transformation": "log_first_difference",
+        "test": "ADF (intercept)",
+        "lag": 12,
+        "statistic": -5.083,
+        "critical_5pct": -2.87,
+        "reject_5pct": true
+      },
+      {
+        "transformation": "log_first_difference",
+        "test": "KPSS (level)",
+        "lag": 4,
+        "statistic": 0.0519,
+        "critical_5pct": 0.463,
+        "reject_5pct": false
+      },
+      {
+        "transformation": "log_first_difference",
+        "test": "KPSS (level)",
+        "lag": 12,
+        "statistic": 0.0484,
+        "critical_5pct": 0.463,
+        "reject_5pct": false
+      }
+    ],
+    "candidate_break": "2022-02-14",
+    "break_statistic": -4.0689,
+    "break_critical_5pct": -5.08,
+    "break_reject_5pct": false,
+    "selected": [
+      {
+        "horizon": 1,
+        "model": "arima_110",
+        "test_mae": 3.03,
+        "naive_test_mae": 2.83,
+        "test_skill_pct": -7.14
+      },
+      {
+        "horizon": 4,
+        "model": "sarima_110_100_52",
+        "test_mae": 9.23,
+        "naive_test_mae": 9.72,
+        "test_skill_pct": 5.09
+      },
+      {
+        "horizon": 8,
+        "model": "production",
+        "test_mae": 14.17,
+        "naive_test_mae": 15.86,
+        "test_skill_pct": 10.62
+      },
+      {
+        "horizon": 12,
+        "model": "production",
+        "test_mae": 14.07,
+        "naive_test_mae": 15.73,
+        "test_skill_pct": 10.52
+      }
+    ]
+  },
+  "illustrative_finishing": {
+    "week": "2026-12-07",
+    "revenue": 124.1,
+    "variable_cost": 150.25,
+    "contribution": -26.15,
+    "overhead": 15.0,
+    "margin_after_overhead": -41.15,
+    "contribution_break_even": 164.64,
+    "full_cost_break_even": 181.08
+  },
+  "europe": {
+    "archive_date": "2026-12-24",
+    "reference_week": "2026-12-14",
+    "calendar_weeks": 120,
+    "member_states": 27,
+    "reporting_member_states": 17,
+    "be_price": 136.31,
+    "eu_price": 139.26,
+    "be_eu_spread": -2.95,
+    "be_eu_spread_pct": -2.12,
+    "germany": 141.57,
+    "france": 156.0,
+    "spain": 138.24
+  }
+}
