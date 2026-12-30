@@ -4,7 +4,7 @@
 
 An automated, evidence-led market brief for Flemish pig farmers and advisers. Public Belgian pig and grain quotations are transformed into a purchasing-power indicator, benchmarked forecasts and transparent uncertainty estimates. The market statistics are national Belgian observations, not a farm survey. A separate regional weather outlook supports planning.
 
-[Read the research paper (PDF)](docs/flemish_pig_market_research.pdf) · [Research manuscript](docs/research_paper.md) · [Reproduce the analysis](docs/REPRODUCIBILITY.md) · [Data dictionary](docs/DATA_DICTIONARY.md)
+ [Research manuscript](docs/research_paper.md) · [Reproduce the analysis](docs/REPRODUCIBILITY.md) · [Data dictionary](docs/DATA_DICTIONARY.md)
 
 ## Research at a glance
 
@@ -73,7 +73,7 @@ Run from the repository root. An archived snapshot has no current weather; the d
 
 ## Research and technical documentation
 
-- [Research paper PDF](docs/flemish_pig_market_research.pdf) and [editable manuscript](docs/research_paper.md)
+- [editable manuscript](docs/research_paper.md)
 - [Data and output dictionary](docs/DATA_DICTIONARY.md)
 - [Complete reproducibility guide](docs/REPRODUCIBILITY.md)
 - [Verified numerical manifest](docs/portfolio_metrics.json), [research R session](docs/week7_session.txt) and [development/technical notes](TECHNICAL_NOTES.md)
